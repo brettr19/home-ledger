@@ -1,0 +1,110 @@
+// Retirement planning engine. A direct port of the workbook's RP Projection / SS Optimizer / RP Roth Window tabs.
+// Pure functions: plan object in, numbers out. No DOM, no network.
+export const RMD_TABLE = { 73: 27.4, 74: 26.5, 75: 25.5, 76: 24.6, 77: 23.7, 78: 22.9, 79: 22, 80: 21.1, 81: 20.2, 82: 19.4, 83: 18.5, 84: 17.7, 85: 16.8, 86: 16, 87: 15.2, 88: 14.4, 89: 13.7, 90: 12.9, 91: 12.2, 92: 11.5, 93: 10.8, 94: 10.1, 95: 9.5 };
+export const BUCKETS = ['cash', 'taxable', 'taxdef', 'roth'];
+export const ACCOUNT_TYPES = [['Cash', 'cash'], ['Taxable', 'taxable'], ['Tax-deferred', 'taxdef'], ['Roth', 'roth']];
+
+const d = s => { const [y, m, dd] = String(s).slice(0, 10).split('-').map(Number); return { y, m, d: dd }; };
+const sum = a => a.reduce((s, v) => s + v, 0);
+// months of a payment stream falling in year A, for a start date (matches the workbook's month counting)
+const monthsFrom = (A, st) => { const s = d(st); return A < s.y ? 0 : A === s.y ? 12 - s.m + (s.d === 1 ? 1 : 0) : 12; };
+
+export function scenarioOf(plan) {
+  const g = plan.global, sc = (g.scenarios || []).find(x => x.name === g.scenario) || { travel: 1, ret: 0, infl: 0 };
+  const infl = g.inflation + sc.infl;
+  const cola = infl <= 0.02 ? infl : infl <= 0.03 ? 0.02 : infl - 0.01;
+  return { travelMult: sc.travel, retAdj: sc.ret, inflAdj: sc.infl, infl, cola, travel: g.travelBudget * sc.travel };
+}
+export const netPension = p => p.grossPension - (p.fehb || 0) - (p.dentalVision || 0) - (p.taxWh || 0) - (p.lifeIns || 0);
+// Monthly net pension n years after retiring: the pension and its withholding grow with the cost-of-living adjustment,
+// health, dental and vision premiums grow at their own (faster) rate.
+export const pensionNet = (p, n, g, S) => { n = Math.max(0, n); return ((p.grossPension - (p.taxWh || 0) - (p.lifeIns || 0)) * (1 + S.cola) ** n) - ((p.fehb || 0) + (p.dentalVision || 0)) * (1 + (g.fehbInc || 0)) ** n; };
+export const netSupp = p => (p.suppGross || 0) * (1 - (p.suppTax || 0));
+export const netSS = p => (p.ssGross || 0) * (1 - (p.ssTax || 0));
+export function startBalances(plan) {
+  const b = { cash: 0, taxable: 0, taxdef: 0, roth: 0 };
+  for (const a of plan.accounts) if (!plan.only || a.owner === plan.only) b[a.type] += Number(a.balance) || 0;
+  for (const k of ['brett', 'julie']) { if (plan.only && plan.only !== k) continue; const p = plan[k]; b.cash += (Number(p.alHours) || 0) * (Number(p.alRate) || 0); }
+  return b;
+}
+
+export function project(plan) {
+  const g = plan.global, B = plan.brett, J = plan.julie, S = scenarioOf(plan), sv = plan.survivor, bal0 = startBalances(plan);
+  const bY = d(B.dob).y, jY = d(J.dob).y, bRet = d(B.retDate), jRet = d(J.retDate);
+  const only = plan.only || null, mb = !only || only === 'brett' ? 1 : 0, mj = !only || only === 'julie' ? 1 : 0, share = only ? 0.5 : 1;   // 'only' = one person's own outlook
+  const rows = []; let prev = { cash: bal0.cash, taxable: bal0.taxable, taxdef: bal0.taxdef, roth: bal0.roth };
+  for (let A = g.startYear; A <= g.endYear; A++) {
+    const act = (plan.actuals || {})[A] || {};
+    const bAge = A - bY, jAge = A - jY, bAl = A <= bY + B.endAge ? 1 : 0, jAl = A <= jY + J.endAge ? 1 : 0;
+    const rAge = only === 'brett' ? bAge : jAge, rStart = only === 'brett' ? 75 : 73;
+    const ret = (rAge >= g.switchAge ? g.retConserv : g.retGrowth) + S.retAdj;
+    const f = (1 + S.infl) ** (A - g.startYear), both = bAl && jAl, one = bAl || jAl;
+    const aliveFactor = only ? (only === 'brett' ? bAl : jAl) : both ? 1 : one ? sv.factor : 0;
+    const penRawB = pensionNet(B, A - bRet.y, g, S) * monthsFrom(A, B.retDate);
+    const penRawJ = pensionNet(J, A - jRet.y, g, S) * monthsFrom(A, J.retDate);
+    const ssRawB = netSS(B) * monthsFrom(A, B.ssStart) * (1 + S.infl) ** Math.max(0, A - d(B.ssStart).y);
+    const ssRawJ = netSS(J) * monthsFrom(A, J.ssStart) * (1 + S.infl) ** Math.max(0, A - d(J.ssStart).y);
+    const ss0 = d(B.suppStart), se = d(B.suppEnd);
+    const suppMonths = (A < ss0.y || A > se.y) ? 0 : A === ss0.y ? 12 - ss0.m + (ss0.d === 1 ? 1 : 0) : A === se.y ? se.m - 1 : 12;
+    const bPen = bAl ? penRawB : jAl ? sv.pct * penRawB : 0;
+    const bSupp = netSupp(B) * suppMonths * bAl;
+    const bSS = both ? ssRawB : bAl && !jAl ? Math.max(ssRawB, ssRawJ) : 0;
+    const jPen = jAl ? penRawJ : bAl ? sv.pct * penRawJ : 0;
+    const jSS = both ? ssRawJ : jAl && !bAl ? Math.max(ssRawB, ssRawJ) : 0;
+    const sal = mb * (B.netSalary || 0) * (A > bRet.y ? 0 : A === bRet.y ? bRet.m : 12) * (1 + g.salaryRaise) ** (A - g.startYear)
+      + mj * (J.netSalary || 0) * (A > jRet.y ? 0 : A === jRet.y ? jRet.m : 12) * (1 + g.salaryRaise) ** (A - g.startYear);
+    const income = mb * (bPen + bSupp + bSS) + mj * (jPen + jSS) + sal;
+    const living = (mb * (B.baseMonthly || 0) + mj * (J.baseMonthly || 0)) * 12 * f * aliveFactor;
+    const travel = S.travel * share * f * aliveFactor;
+    const medB = g.partB * 12 * ((bAge >= 65 ? 1 : 0) * bAl * mb + (jAge >= 65 ? 1 : 0) * jAl * mj) * f;
+    const planned = sum((plan.planned || []).filter(x => Number(x.year) === A).map(x => (Number(x.amount) || 0) * share));
+    const totalExp = act.expenses != null && act.expenses !== '' ? Number(act.expenses) : living + travel + medB + planned;
+    const gap = Math.max(0, totalExp - income), surplus = Math.max(0, income - totalExp);
+    const rmd = rAge >= rStart ? prev.taxdef * (1 + ret) / RMD_TABLE[Math.min(Math.max(rAge, 73), 95)] : 0;
+    const dCash = Math.min(prev.cash * (1 + ret), gap);
+    const dTax = Math.min(prev.taxable * (1 + ret), gap - dCash);
+    const dTD = Math.min(prev.taxdef * (1 + ret), Math.max(rmd, gap - dCash - dTax));
+    const dRoth = Math.min(prev.roth * (1 + ret), Math.max(0, gap - dCash - dTax - dTD));
+    const ov = k => act[k] != null && act[k] !== '' ? Number(act[k]) : null;
+    const cash = ov('cash') ?? (prev.cash * (1 + ret) - dCash);
+    const taxable = ov('taxable') ?? (prev.taxable * (1 + ret) - dTax + surplus + Math.max(0, dTD - (gap - dCash - dTax)));
+    const taxdef = ov('taxdef') ?? (prev.taxdef * (1 + ret) - dTD);
+    const roth = ov('roth') ?? (prev.roth * (1 + ret) - dRoth);
+    rows.push({ year: A, bAge, jAge, ret, bPen, bSupp, bSS, jPen, jSS, salary: sal, income, living, travel, medB, planned, totalExp, gap, surplus, rmd,
+      dCash, dTax, dTD, dRoth, cash, taxable, taxdef, roth, total: cash + taxable + taxdef + roth, unfunded: Math.max(0, gap - dCash - dTax - dTD - dRoth), bAlive: bAl, jAlive: jAl });
+    prev = { cash, taxable, taxdef, roth };
+  }
+  return rows;
+}
+
+export function summary(plan, rows) {
+  const start = sum(Object.values(startBalances(plan))), last = rows[rows.length - 1];
+  const firstShort = rows.find(r => r.unfunded > 0.5);
+  return { start, ending: last.total, min: Math.min(...rows.map(r => r.total)), endYear: last.year,
+    outcome: firstShort ? 'Runs short in ' + firstShort.year : (last.total >= start ? 'Never depletes — grows' : 'Never depletes — declines'),
+    guaranteed: sum(rows.map(r => r.income)), expenses: sum(rows.map(r => r.totalExp)), draws: sum(rows.map(r => r.gap)), rmds: sum(rows.map(r => r.rmd)) };
+}
+
+// ---- Social Security optimizer ----
+export function ssOptimizer(p, fra) {
+  const at62 = p.ssGross, mEarly = (fra - 62) * 12;
+  const red = Math.min(36, mEarly) * (5 / 9) / 100 + Math.max(0, mEarly - 36) * (5 / 12) / 100;
+  const atFra = Number(p.ssFra) || at62 / (1 - red), at70 = Number(p.ss70) || atFra * (1 + 0.08 * (70 - fra));
+  const opt = (age, m) => ({ age, monthly: m, annual: m * 12, by85: m * 12 * (85 - age), by90: m * 12 * (90 - age) });
+  return { fra, monthsEarly: mEarly, reduction: red, atFra, at70, options: [opt(62, at62), opt(fra, atFra), opt(70, at70)],
+    breakevenFra: (atFra * fra - at62 * 62) / (atFra - at62), breakeven70: (at70 * 70 - at62 * 62) / (at70 - at62) };
+}
+
+// ---- Roth conversion window ----
+export function rothWindow(plan) {
+  const g = plan.global, B = plan.brett, J = plan.julie, S = scenarioOf(plan), bY = d(B.dob).y, jY = d(J.dob).y;
+  const bRet = d(B.retDate).y, jRet = d(J.retDate).y, suppEnd = d(B.suppEnd).y, bSS = d(B.ssStart).y;
+  const first = Math.max(bRet, jRet) + 1, last = jY + 73 - 1, rows = [];
+  for (let A = first; A <= last; A++) {
+    const gross = B.grossPension * 12 * (1 + S.cola) ** (A - bRet) + J.grossPension * 12 * (1 + S.cola) ** (A - jRet) + (A < suppEnd ? B.suppGross * 12 : 0)
+      + 0.85 * J.ssGross * 12 * (1 + S.infl) ** (A - jRet) + 0.85 * (A >= bSS ? B.ssGross * 12 * (1 + S.infl) ** (A - bSS) : 0);
+    const std = g.stdDed * (1 + S.infl) ** (A - g.startYear), taxable = Math.max(0, gross - std), top = g.bracketTop * (1 + S.infl) ** (A - g.startYear);
+    rows.push({ year: A, bAge: A - bY, jAge: A - jY, gross, std, taxable, top, headroom: Math.max(0, top - taxable) });
+  }
+  return { rows, total: sum(rows.map(r => r.headroom)) };
+}

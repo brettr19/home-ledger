@@ -1,0 +1,101 @@
+import * as S from './store.js';
+import { project, summary, ssOptimizer, rothWindow, scenarioOf, netPension, netSupp, netSS, startBalances } from './engine.js';
+import { stacked, lines, COL } from './charts.js';
+import { esc, money, curMonth } from './ui.js';
+
+export const noPlan = () => `<div class="card"><h3>The plan isn't in your data repository yet</h3><p>Upload the <b>plan</b> folder from <b>finance-data-plan.zip</b> to the <b>finance-data</b> repository (same way as the history folder), then press <b>Sync now</b> in Settings.</p></div>`;
+export const viewPlan = (plan, who) => (who === 'brett' || who === 'julie') ? Object.assign({}, plan, { only: who, actuals: {} }) : plan;
+const withScenario = (plan, name) => { const p = Object.assign({}, plan, { global: Object.assign({}, plan.global, { scenario: name }) }); return p; };
+
+function ledgerSnapshot(ppl = S.PEOPLE.map(p => p[0])) {   // average month from the ledger, one-time items left out
+  for (let y = +curMonth().slice(0, 4); y >= 2025; y--) {
+    if (!S.hasYear(y, ppl)) continue;
+    const T = S.yearTotals(y, ppl, false), tot = o => Object.values(o).reduce((s, a) => s.map((v, i) => v + a[i]), Array(12).fill(0));
+    const ex = tot(T.x), inn = tot(T.i), last = y === +curMonth().slice(0, 4) ? +curMonth().slice(5) - 1 : 12;
+    const idx = ex.map((v, i) => (v > 0 && i < Math.max(1, last) ? i : -1)).filter(i => i >= 0);
+    if (!idx.length) continue;
+    const e = idx.reduce((s, i) => s + ex[i], 0) / idx.length, n = idx.reduce((s, i) => s + inn[i], 0) / idx.length;
+    return { year: y, months: idx.length, exp: e, inc: n };
+  }
+  return null;
+}
+
+export function renderDashboard(root, st) {
+  const plan0 = S.getPlan(); if (!plan0) { root.innerHTML = noPlan(); return; }
+  const who = st.who, plan = viewPlan(plan0, who), nm = who === 'brett' ? 'Brett' : who === 'julie' ? 'Julie' : 'Household';
+  const rows = project(plan), sm = summary(plan, rows), sc = scenarioOf(plan), snap = ledgerSnapshot(who === 'household' ? undefined : [who]);
+  const worst = sm.outcome.startsWith('Runs short');
+  const scn = plan.global.scenarios.map(s => { const r = project(withScenario(plan, s.name)), q = summary(plan, r); return { name: s.name, end: q.ending, min: q.min, out: q.outcome, cur: s.name === plan.global.scenario }; });
+  const yrs = rows.map(r => r.year);
+  root.innerHTML = `
+  ${who === 'household' ? '' : `<p class="note" style="margin:0 0 10px"><b>${nm} on his or her own:</b> ${nm}'s accounts, pension, supplement and Social Security, ${nm}'s everyday spending and Medicare, and half of the travel and one-time costs. It shows each of your shares; it isn't a prediction that anything changes.</p>`}
+  ${[plan0.brett, plan0.julie].some(x => x.status !== 'final') ? `<p class="note" style="margin:0 0 10px">Still estimates: ${[plan0.brett, plan0.julie].filter(x => x.status !== 'final').map(x => esc(x.name)).join(' and ')}'s retirement numbers. Mark them Final in Plan inputs once confirmed.</p>` : ''}
+  <div class="grid g4" style="margin-bottom:14px">
+    <div class="kpi"><small>${nm}: savings &amp; investments today</small><b>${money(sm.start)}</b><span>All accounts plus leave payouts</span></div>
+    <div class="kpi"><small>In ${sm.endYear}</small><b class="${worst ? 'exp' : ''}">${money(sm.ending)}</b><span>${esc(plan.global.scenario)} scenario</span></div>
+    <div class="kpi"><small>Lowest balance on the way</small><b>${money(sm.min)}</b><span>The tightest point of the plan</span></div>
+    <div class="kpi"><small>Outcome</small><b class="${worst ? 'exp' : 'inc'}" style="font-size:19px;line-height:1.5">${esc(sm.outcome)}</b><span>Inflation ${(sc.infl * 100).toFixed(1)}% · returns ${((rows[0].ret) * 100).toFixed(1)}%</span></div>
+  </div>
+  <div class="grid g21">
+    <div>
+      <div class="card"><h3>Where the money is, year by year</h3>${stacked(yrs, [['Cash', 'cash'], ['Taxable', 'taxable'], ['Tax-deferred (TSP / IRA)', 'taxdef'], ['Roth', 'roth']].map(([n, k]) => ({ name: n, color: COL[k], vals: rows.map(r => r[k]) })))}</div>
+      <div class="card"><h3>Income you can count on vs. what you spend</h3>${lines(yrs, [{ name: 'Pension, supplement, Social Security, pay', color: COL.inc, vals: rows.map(r => r.income) }, { name: 'Total spending', color: COL.exp, vals: rows.map(r => r.totalExp) }])}
+        <p class="note">Where spending is higher than income, the difference comes out of your savings (the "draw").</p></div>
+    </div>
+    <div>
+      <div class="card"><h3>What-if scenarios</h3><table class="tbl"><thead><tr><th>Scenario</th><th>In ${sm.endYear}</th><th>Lowest</th></tr></thead><tbody>
+        ${scn.map(s => `<tr class="${s.cur ? 'hl' : ''}"><td>${esc(s.name)}</td><td class="${s.out.startsWith('Runs') ? 'bad' : ''}">${money(s.end)}</td><td>${money(s.min)}</td></tr>`).join('')}</tbody></table>
+        <p class="note">Change the scenario in the top-right corner.</p></div>
+      <div class="card"><h3>Your ledger, average month</h3>${snap ? `<table class="tbl"><tbody><tr><td>Income</td><td class="inc">${money(snap.inc)}</td></tr><tr><td>Spending</td><td class="exp">${money(snap.exp)}</td></tr><tr class="tot"><td>Left over</td><td class="${snap.inc - snap.exp >= 0 ? 'inc' : 'exp'}">${money(snap.inc - snap.exp)}</td></tr></tbody></table><p class="note">${snap.months} months of ${snap.year}, one-time items left out.</p>` : '<p class="note">No ledger months yet.</p>'}</div>
+      <div class="card"><h3>Over the whole plan (${rows[0].year}–${sm.endYear})</h3><table class="tbl"><tbody>
+        <tr><td>Guaranteed income</td><td>${money(sm.guaranteed)}</td></tr><tr><td>Spending</td><td>${money(sm.expenses)}</td></tr><tr><td>Taken from savings</td><td>${money(sm.draws)}</td></tr><tr><td>Required withdrawals (RMD)</td><td>${money(sm.rmds)}</td></tr></tbody></table></div>
+    </div>
+  </div>`;
+}
+
+const GROUPS = [['inc', 'Income'], ['exp', 'Spending'], ['draw', 'Where withdrawals come from'], ['bal', 'Account balances']];
+export function renderProjection(root, st) {
+  const plan0 = S.getPlan(); if (!plan0) { root.innerHTML = noPlan(); return; }
+  const plan = viewPlan(plan0, st.who), rows = project(plan), c = st.cols;
+  const m = v => Math.abs(v) < 0.5 ? '<span class="mute">·</span>' : money(v);
+  const cols = [['Year', r => r.year, 'y'], ['Brett', r => r.bAge, 'a'], ['Julie', r => r.jAge, 'a']];
+  const add = (grp, arr) => { if (c[grp]) cols.push(...arr.map(x => x.concat(grp))); };
+  add('inc', [['Brett pension', r => m(r.bPen)], ['Supplement', r => m(r.bSupp)], ['Brett SS', r => m(r.bSS)], ['Julie pension', r => m(r.jPen)], ['Julie SS', r => m(r.jSS)], ['Pay', r => m(r.salary)]]);
+  cols.push(['Income', r => m(r.income), 's']);
+  add('exp', [['Living', r => m(r.living)], ['Travel', r => m(r.travel)], ['Medicare B', r => m(r.medB)], ['Planned', r => m(r.planned)]]);
+  cols.push(['Spending', r => m(r.totalExp), 's'], ['Short by', r => m(r.gap), 's'], ['RMD', r => m(r.rmd)]);
+  add('draw', [['From cash', r => m(r.dCash)], ['From taxable', r => m(r.dTax)], ['From TSP/IRA', r => m(r.dTD)], ['From Roth', r => m(r.dRoth)]]);
+  add('bal', [['Cash', r => m(r.cash)], ['Taxable', r => m(r.taxable)], ['TSP / IRA', r => m(r.taxdef)], ['Roth', r => m(r.roth)]]);
+  cols.push(['Total', r => `<b>${money(r.total)}</b>`, 's'], ['Unfunded', r => (r.unfunded > 0.5 ? `<span class="bad">${money(r.unfunded)}</span>` : '<span class="mute">·</span>')]);
+  root.innerHTML = `<div class="fil"><span class="mute">Show columns:</span>${GROUPS.map(([k, n]) => `<label class="chk" style="align-items:center"><input type="checkbox" data-col="${k}"${c[k] ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div>
+  <div class="wrap"><table class="tbl"><thead><tr>${cols.map(x => `<th class="${x[2] === 's' ? 'sum' : ''}">${x[0]}</th>`).join('')}</tr></thead><tbody>
+  ${rows.map(r => `<tr class="${r.unfunded > 0.5 ? 'warn' : r.year === +curMonth().slice(0, 4) ? 'hl' : ''}">${cols.map(x => `<td class="${x[2] === 's' ? 'sum' : ''}">${x[1](r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  <p class="note">"Short by" is what spending needs beyond guaranteed income. It is paid from cash first, then taxable, then TSP/IRA (required withdrawals come first), then Roth.</p>`;
+  root.querySelectorAll('[data-col]').forEach(b => b.addEventListener('change', () => { st.cols[b.dataset.col] = b.checked; renderProjection(root, st); }));
+}
+
+export function renderSS(root) {
+  const plan = S.getPlan(); if (!plan) { root.innerHTML = noPlan(); return; }
+  const card = k => {
+    const p = plan[k], o = ssOptimizer(p, p.fra || 67);
+    return `<div class="card"><h3>${esc(p.name)} <span class="badge">full retirement age ${Math.floor(o.fra)}${o.fra % 1 ? ' and ' + Math.round((o.fra % 1) * 12) + ' months' : ''}</span></h3>
+    <table class="tbl"><thead><tr><th>Claim at</th><th>Monthly</th><th>Yearly</th><th>Total by 85</th><th>Total by 90</th></tr></thead><tbody>
+    ${o.options.map((x, i) => `<tr><td>${i === 0 ? '62 (earliest)' : i === 1 ? 'Full age ' + (+x.age).toFixed(2).replace(/\.?0+$/, '') : '70 (latest)'}</td><td>${money(x.monthly, 2)}</td><td>${money(x.annual)}</td><td>${money(x.by85)}</td><td>${money(x.by90)}</td></tr>`).join('')}</tbody></table>
+    <p class="note">Waiting from 62 to full age pays about ${(((o.atFra / p.ssGross) - 1) * 100).toFixed(0)}% more each month. Waiting to 70 adds 8% for every year after that.</p>
+    <p>Waiting until full age beats claiming at 62 if you live past <b>${o.breakevenFra.toFixed(1)}</b>. Waiting until 70 beats 62 past <b>${o.breakeven70.toFixed(1)}</b>.</p>
+    <p class="note">The monthly amount at 62 is the figure entered under Plan inputs (${money(p.ssGross, 2)}). The plan currently starts ${esc(p.name)}'s benefit on ${esc(p.ssStart)}.</p></div>`;
+  };
+  root.innerHTML = `<div class="grid g2">${card('brett')}${card('julie')}</div>`;
+}
+
+export function renderRoth(root) {
+  const plan = S.getPlan(); if (!plan) { root.innerHTML = noPlan(); return; }
+  const w = rothWindow(plan);
+  root.innerHTML = `<div class="grid g3" style="margin-bottom:14px"><div class="kpi"><small>Years in the window</small><b>${w.rows.length}</b><span>${w.rows[0] ? w.rows[0].year + '–' + w.rows[w.rows.length - 1].year : ''}</span></div>
+  <div class="kpi"><small>Room to convert in total</small><b>${money(w.total)}</b><span>Up to the top of the 22% bracket</span></div><div class="kpi"><small>Average per year</small><b>${money(w.rows.length ? w.total / w.rows.length : 0)}</b><span>Taxed at 22% or less</span></div></div>
+  <p class="note">The window runs from the first full year after you're both retired until Julie's required withdrawals begin at 73. Income here is pensions, the supplement and the taxable part of Social Security.</p>
+  <div class="wrap"><table class="tbl"><thead><tr><th>Year</th><th>Brett</th><th>Julie</th><th>Taxable income before conversion</th><th>Bracket ceiling</th><th class="sum">Room to convert</th></tr></thead><tbody>
+  ${w.rows.map(r => `<tr><td>${r.year}</td><td>${r.bAge}</td><td>${r.jAge}</td><td>${money(r.taxable)}</td><td>${money(r.top)}</td><td class="sum good">${money(r.headroom)}</td></tr>`).join('')}
+  <tr class="tot"><td colspan="5">Total</td><td class="sum">${money(w.total)}</td></tr></tbody></table></div>
+  <p class="note">Estimates only. Confirm bracket limits and your exact income with a tax professional before converting.</p>`;
+}
