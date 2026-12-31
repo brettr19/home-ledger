@@ -1,7 +1,7 @@
 import * as S from './store.js';
 import { project, scenarioOf } from './engine.js';
 import { esc, money, toast } from './ui.js';
-import { baseOrdinary, federalTax } from './tax.js';
+import { baseOrdinary, federalTax, bracketCap, marginalRate } from './tax.js';
 
 export const ORDERS = [
   ['Cash, then taxable, then TSP / IRA, then Roth', ['cash', 'taxable', 'taxdef', 'roth']],
@@ -19,7 +19,7 @@ export function compare(plan0, who) {
     const p = JSON.parse(JSON.stringify(plan0)); p.only = who; p.drawPlan = {}; p.global.draw = { [who]: { order, fill } };
     const rows = project(p), infl = scenarioOf(p).infl, last = rows[rows.length - 1];
     let tax = 0, costed = 0, g = 1; const ts = rows.map(r => federalTax(p, r.year, infl, baseOrdinary(p, r) + r.dTD, GAINS * r.dTax));
-    for (let i = rows.length - 1; i >= 0; i--) { tax += ts[i]; costed += ts[i] * g; g *= 1 + rows[i].ret; }
+    for (let i = rows.length - 1; i >= 0; i--) { tax += ts[i]; costed += Math.max(0, ts[i] - (rows[i].convTax || 0)) * g; g *= 1 + rows[i].ret; }   // conversion tax is already out of the balances
     const firstRmd = rows.find(r => r.rmd > 0.5), peakRmd = Math.max(...rows.map(r => r.rmd));
     out.push({ key: oi + (fill ? 'f' : ''), name, order, fill, rows, tax, costed, end: last.total, tdEnd: last.taxdef, afterTax: last.total - HEIR * last.taxdef - costed,
       min: Math.min(...rows.map(r => r.total)), unfunded: rows.reduce((s, r) => s + r.unfunded, 0), firstRmd, peakRmd, conv: rows.reduce((s, r) => s + (r.conv || 0), 0), ts });
@@ -45,4 +45,28 @@ export function strategyCard(plan0, who, act) {
     <p class="note" style="margin-top:8px"><b>How this is figured.</b> Each strategy is run through ${nm}'s own plan: ${nm}'s accounts, ages, pension, Social Security, spending, inflation, growth and required-withdrawal age. Each year's federal income tax is estimated (half of a joint return, current brackets rising with inflation, no state tax, ${Math.round(GAINS * 100)}% of taxable-account withdrawals treated as growth). "Keeps after tax" is the ending balance, less tax on the TSP / IRA money still left (assumed ${Math.round(HEIR * 100)}%), less all the tax paid along the way, counted with the growth that money could have earned. It leaves out Medicare premium surcharges, state tax and tax law changes. It's a way to compare approaches, not tax advice. Review it with a tax professional before converting money to Roth.</p></div>`;
   const bind = root => { const b = root.querySelector('#use-strat'); if (b) b.addEventListener('click', () => { const p = S.getPlan(); p.global.draw = p.global.draw || {}; p.global.draw[who] = { order: best.order, fill: best.fill }; S.savePlan(p); toast('Strategy updated'); act('refresh'); }); };
   return { html, bind };
+}
+
+// Year by year: should this person convert TSP / IRA money to Roth, and how much?
+// Compares the tax rate paid on the next dollar this year with the rate those dollars would face later as required withdrawals.
+export function conversionYears(plan0, who) {
+  const p = JSON.parse(JSON.stringify(plan0)); p.only = who; p.drawPlan = {}; p.global.draw = { [who]: { order: settingOf(plan0, who).order, fill: false } };
+  const rows = project(p), infl = scenarioOf(p).infl, per = p[who], bY = +String(per.dob).slice(0, 4), first = +String(per.retDate).slice(0, 4) + 1;
+  const rmdAge = per.rmdAge || 75, last = bY + rmdAge - 1;
+  const ord = r => baseOrdinary(p, r) + r.dTD;
+  const peak = rows.reduce((m, r) => r.rmd > m.rmd ? r : m, rows[0]);
+  const later = peak.rmd > 0.5 ? marginalRate(p, peak.year, infl, ord(peak)) : 0, laterYear = peak.year;
+  const out = rows.filter(r => r.year >= first && r.year <= last && r.year >= new Date().getFullYear()).map(r => {
+    const o = ord(r), cap = bracketCap(p, r.year, infl), now = marginalRate(p, r.year, infl, o), bal = r.taxdef;
+    const room = Math.max(0, Math.min(cap - o, bal)), go = room > 500 && later > now;
+    const tax = go ? federalTax(p, r.year, infl, o + room) - federalTax(p, r.year, infl, o) : 0;
+    let why;
+    if (bal < 500) why = 'No TSP / IRA money left to convert';
+    else if (!(later > 0)) why = 'No required withdrawals expected, so there is nothing to get ahead of';
+    else if (room <= 500) why = 'This year\'s income already fills the bracket';
+    else if (later > now) why = `Taxed at ${Math.round(now * 100)}% now versus about ${Math.round(later * 100)}% later`;
+    else why = `Taxed at ${Math.round(now * 100)}% now, and about ${Math.round(later * 100)}% later, so waiting costs no more`;
+    return { year: r.year, age: who === 'julie' ? r.jAge : r.bAge, income: o, now, later, room, amount: go ? room : 0, tax, go, why, bal };
+  });
+  return { rows: out, later, laterYear, peakRmd: peak.rmd };
 }

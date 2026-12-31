@@ -1,20 +1,29 @@
-// A simplified federal income tax estimate (married filing jointly, no state tax). Good enough to compare strategies, not to file a return.
-const BR = [[23850, .10], [96950, .12], [206700, .22], [394600, .24], [501050, .32], [751600, .35], [Infinity, .37]];   // 2025 taxable-income thresholds
-const LTCG0 = 96700;                                                                                              // top of the 0% capital-gains zone
+// A simplified federal income tax estimate for ONE person filing single (no state tax). Good enough to compare strategies, not to file a return.
+// The figures below are 2026 amounts. Brackets and the standard deduction are scaled for later years by inflation.
+const BR = [[12400, .10], [50400, .12], [105700, .22], [201775, .24], [256225, .32], [640600, .35], [Infinity, .37]];
+const STD = 16100, LTCG0 = 49450;
+export const TAX_DEFAULTS = { stdSingle: STD, top22Single: 105700, taxBase: 2026 };
+const gv = (g, k) => (g && Number(g[k]) > 0) ? Number(g[k]) : TAX_DEFAULTS[k];
 const net = p => (p.grossPension || 0) - (p.fehb || 0) - (p.dentalVision || 0) - (p.taxWh || 0) - (p.lifeIns || 0);
 const rho = p => { const n = net(p); return n > 0 ? ((p.grossPension || 0) - (p.fehb || 0) - (p.dentalVision || 0)) / n : 1; };   // net pension -> taxable pension
+const inflF = (plan, A, infl) => (1 + infl) ** Math.max(0, A - gv(plan.global, 'taxBase'));
 
-// ordinary income that arrives no matter how you draw savings: pensions, supplement, taxable part of Social Security, pay
+// ordinary income that arrives no matter how you draw savings: pension, supplement, taxable part of Social Security, pay
 export function baseOrdinary(plan, r) {
   const B = plan.brett, J = plan.julie, mb = plan.only === 'julie' ? 0 : 1, mj = plan.only === 'brett' ? 0 : 1;
-  return mb * ((r.bPen || 0) * rho(B) + (r.bSupp || 0) / (1 - (B.suppTax || 0)) + 0.85 * (r.bSS || 0) / (1 - (B.ssTax || 0))) + mj * ((r.jPen || 0) * rho(J) + 0.85 * (r.jSS || 0) / (1 - (J.ssTax || 0))) + (r.salary || 0) * 1.3;
+  return mb * ((r.bPen || 0) * rho(B) + (r.bSupp || 0) / (1 - (B.suppTax || 0)) + 0.85 * (r.bSS || 0) / (1 - (B.ssTax || 0))) +
+    mj * ((r.jPen || 0) * rho(J) + 0.85 * (r.jSS || 0) / (1 - (J.ssTax || 0))) + (r.salary || 0) * 1.3;
 }
-const scale = (plan, A, infl) => ((plan.global.bracketTop || 206700) / 206700) * (1 + infl) ** (A - plan.global.startYear);
-export const bracketCap = (plan, A, infl) => (plan.only ? 0.5 : 1) * ((plan.global.bracketTop || 206700) + (plan.global.stdDed || 30000)) * (1 + infl) ** (A - plan.global.startYear);   // gross income at the top of the 22% bracket
-export function federalTax(plan, A, infl, ordinary, gains) {
-  if (plan.only) return federalTax({ ...plan, only: null }, A, infl, ordinary * 2, gains * 2) / 2;   // one person's half of a joint return
-  const s = scale(plan, A, infl), ti = Math.max(0, ordinary - (plan.global.stdDed || 30000) * (1 + infl) ** (A - plan.global.startYear));
+// gross income at which this year's 22% bracket ends (standard deduction included)
+export const bracketCap = (plan, A, infl) => (gv(plan.global, 'top22Single') + gv(plan.global, 'stdSingle')) * inflF(plan, A, infl);
+export function federalTax(plan, A, infl, ordinary, gains = 0) {
+  const s = gv(plan.global, 'top22Single') / 105700 * inflF(plan, A, infl), std = gv(plan.global, 'stdSingle') * inflF(plan, A, infl), ti = Math.max(0, ordinary - std);
   let tax = 0, lo = 0; for (const [hi, rate] of BR) { const top = hi * s; if (ti > lo) tax += (Math.min(ti, top) - lo) * rate; lo = top; if (ti <= top) break; }
   const zone = LTCG0 * s, gainTaxed = Math.max(0, ti + gains - Math.max(ti, zone));
   return tax + 0.15 * gainTaxed;
+}
+// the rate the next dollar of ordinary income is taxed at
+export function marginalRate(plan, A, infl, ordinary) {
+  const s = gv(plan.global, 'top22Single') / 105700 * inflF(plan, A, infl), ti = Math.max(0, ordinary - gv(plan.global, 'stdSingle') * inflF(plan, A, infl));
+  for (const [hi, rate] of BR) if (ti < hi * s) return rate; return .37;
 }

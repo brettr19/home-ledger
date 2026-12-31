@@ -6,6 +6,7 @@ import { esc, money, toast } from './ui.js';
 
 const INC = [['bPen', 'Brett pension', '#2b6cb0'], ['bSupp', 'Brett FERS supplement', '#ed8936'], ['bSS', 'Brett Social Security', '#ecc94b'], ['jPen', 'Julie pension', '#38b2ac'], ['jSS', 'Julie Social Security', '#a3c93a'], ['salary', 'Pay from work', '#a0aec0']];
 const DRW = [['dCash', 'cash', 'From cash', '#ec6fb0'], ['dTax', 'taxable', 'From taxable accounts', '#8b5cf6'], ['dTD', 'taxdef', 'From TSP / IRA', '#4a9d3f'], ['dRoth', 'roth', 'From Roth', '#0e7490']];
+const DRWC = [['dCash', 'cash', 'From cash', '#ec6fb0'], ['dTax', 'taxable', 'From taxable accounts', '#8b5cf6'], ['dTDs', 'taxdef', 'From TSP / IRA', '#4a9d3f'], ['dRoth', 'roth', 'From Roth', '#0e7490'], ['conv', 'conv', 'Moved to Roth (not spent)', '#b7e0a5'], ['convTax', 'tax', 'Tax on the conversion', '#c0392b']];
 const ORDERS_OLD = [
   ['Cash, then taxable, then TSP / IRA, then Roth', ['cash', 'taxable', 'taxdef', 'roth']],
   ['Taxable first, then cash, TSP / IRA, Roth', ['taxable', 'cash', 'taxdef', 'roth']],
@@ -22,10 +23,10 @@ export function renderIncomeChart(host, st, act) {
   const who = st.who, indiv = true, plan = viewPlan(plan0, who), g = plan.global, setting = settingOf(plan0, who);
   const thisYear = new Date().getFullYear(), all = project(plan), rows = all.filter(r => r.year >= thisYear);
   const sel = rows.find(r => r.year === st.cy) || rows[Math.min(1, rows.length - 1)]; st.cy = sel.year;
-  const mask = r => ({ ...r, ...(who === 'brett' ? { jPen: 0, jSS: 0 } : who === 'julie' ? { bPen: 0, bSupp: 0, bSS: 0 } : {}) });
+  const mask = r => ({ ...r, dTDs: Math.max(0, r.dTD - (r.conv || 0) - (r.convTax || 0)), ...(who === 'brett' ? { jPen: 0, jSS: 0 } : who === 'julie' ? { bPen: 0, bSupp: 0, bSS: 0 } : {}) });
   const R = rows.map(mask), series = INC.map(([f, n, c]) => ({ f, n, c })).filter(s => R.some(r => r[f_(s)] > 0.5)).concat([]);
   function f_(s) { return s.f; }
-  const drawS = DRW.map(([f, key, n, c]) => ({ f, key, n, c })).filter(s => R.some(r => r[s.f] > 0.5));
+  const drawS = DRWC.map(([f, key, n, c]) => ({ f, key, n, c })).filter(s => R.some(r => r[s.f] > 0.5));
   const stack = r => series.reduce((a, s) => a + r[s.f], 0) + drawS.reduce((a, s) => a + r[s.f], 0);
   const W = 1100, H = 400, L = 64, Rm = 12, T = 14, B = 46, top = nice(Math.max(...R.map(r => Math.max(stack(r), r.totalExp)), 1));
   const bw = (W - L - Rm) / R.length, x = i => L + bw * i, y = v => T + (H - T - B) * (1 - v / top);
@@ -53,7 +54,7 @@ export function renderIncomeChart(host, st, act) {
   const choose = DRW.map(([f, key, n]) => `<tr><td>${NAMES[key]}<small class="mute"> · about ${money(bal[key])} at the start of the year</small></td><td>${money(sel[f])}${key === 'taxdef' && sel.rmd > 0.5 ? `<div class="mute" style="font-size:12px">includes ${money(sel.rmd)} required</div>` : ''}</td><td><input class="pick" data-k="${key}" inputmode="decimal" placeholder="auto" value="${chosen && chosen[key] != null ? chosen[key] : ''}" style="width:120px;text-align:right"></td></tr>`).join('');
   root.innerHTML = `<div class="fil"><label class="scn">When money is needed, take it first from <select id="ord">${ORDERS.map(([n, o], i) => `<option value="${i}"${JSON.stringify(setting.order) === JSON.stringify(o) ? ' selected' : ''}>${n}</option>`).join('')}</select></label><label class="scn" style="margin-left:14px"><input type="checkbox" id="fillr"${setting.fill ? ' checked' : ''}> Move TSP / IRA money into Roth each year before required withdrawals begin</label></div>
   <div class="card" style="position:relative"><svg id="ic" class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Income and savings withdrawals by year, with spending line">${svg}</svg><div id="tip" class="tip" hidden></div>${legend}
-    <p class="note">Each bar is one year. The colors from the bottom up show where that year's money comes from: guaranteed income first, then what has to come out of savings. The black line is what you plan to spend. Where a bar rises above the line, there's more coming in than going out, and the extra is saved. A red <b style="color:#c0392b">!</b> means that year can't be covered. Click a year to look at it, and choose where its money should come from.</p></div>
+    <p class="note">Each bar is one year. The light green and red pieces on top (when the Roth box is on) are TSP money moved into Roth, and the tax on it, not spending. The colors from the bottom up show where that year's money comes from: guaranteed income first, then what has to come out of savings. The black line is what you plan to spend. Where a bar rises above the line, there's more coming in than going out, and the extra is saved. A red <b style="color:#c0392b">!</b> means that year can't be covered. Click a year to look at it, and choose where its money should come from.</p></div>
   <div class="grid g2"><div class="card"><h3>${sel.year} <span class="badge">${ageTxt}</span></h3>
     <table class="tbl"><tbody><tr class="g"><td colspan="2">Coming in</td></tr>${incLines || '<tr><td>No income</td><td>–</td></tr>'}
       <tr class="tot"><td>Total income</td><td>${money(mask(sel).bPen + mask(sel).bSupp + mask(sel).bSS + mask(sel).jPen + mask(sel).jSS + sel.salary)}</td></tr>

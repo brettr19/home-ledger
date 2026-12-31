@@ -15,9 +15,9 @@ const st = { tab: 'month', who: 'household', ym: curMonth(), cat: null, q: '', y
 if (!cfg0.person) cfg0.person = 'brett';
 let lastYear = null;
 const NAV = [['Ledger', null], ['Month', 'month', 'Every entry, one month at a time'], ['Year', 'year', 'Category totals by month'], ['By payee', 'payee', 'Where the money goes, store by store and bill by bill'],
-  ['Plan', null], ['Dashboard', 'dashboard', 'Each year: what comes in, where the rest comes from, and where the plan is headed'], ['Plan inputs', 'inputs', 'The numbers behind the plan'], ['Year by year', 'projection', 'Income, spending and balances for every year'], ['Withdrawals', 'withdrawals', 'When to take money out, required minimums and a log of what you took'], ['Social Security', 'ss', 'When to start claiming'], ['Roth window', 'roth', 'Room to convert at a lower tax rate'],
+  ['Plan', null], ['Dashboard', 'dashboard', 'Each year: what comes in, where the rest comes from, and where the plan is headed'], ['Plan inputs', 'inputs', 'The numbers behind the plan'], ['Year by year', 'projection', 'Income, spending and balances for every year'], ['Withdrawals', 'withdrawals', 'When to take money out, required minimums and a log of what you took'], ['Social Security', 'ss', 'When to start claiming'], ['Roth conversions', 'roth', 'Room to convert at a lower tax rate'],
   ['Settings', null], ['Settings', 'settings', 'Who is using this computer and the GitHub connection']];
-const PLAN_TABS = ['dashboard', 'projection', 'ss', 'roth', 'inputs', 'withdrawals'], PERSON_TABS = ['dashboard', 'projection', 'withdrawals'], LEDGER_TABS = ['month', 'year', 'payee'];
+const PLAN_TABS = ['dashboard', 'projection', 'ss', 'roth', 'inputs', 'withdrawals'], PERSON_TABS = ['dashboard', 'projection', 'withdrawals', 'roth'], LEDGER_TABS = ['month', 'year', 'payee'];
 
 function chip() {
   const s = S.getStatus(), el = $('#chip');
@@ -43,7 +43,7 @@ function render() {
   else if (st.tab === 'projection') renderProjection(root, st);
   else if (st.tab === 'withdrawals') renderWithdrawals(root, st, act);
   else if (st.tab === 'ss') renderSS(root);
-  else if (st.tab === 'roth') renderRoth(root);
+  else if (st.tab === 'roth') renderRoth(root, st, act);
   else if (st.tab === 'month') renderMonth(root, st, act);
   else if (st.tab === 'payee') renderPayee(root, st, act);
   else if (st.tab === 'year') lastYear = renderYear(root, st, act);

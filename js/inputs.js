@@ -35,7 +35,7 @@ const CHECK = [
   ['cpi', 'Inflation', 'Compare the latest 12-month change in the Consumer Price Index with the Inflation assumption.', 'https://www.bls.gov/cpi/'],
   ['fehb', 'Health insurance premiums', 'Enter the new-year FEHB, dental and vision premiums from your annuity statement.', 'https://www.opm.gov/healthcare-insurance/'],
   ['partb', 'Medicare Part B premium', 'The new monthly amount is announced each fall.', 'https://www.medicare.gov/basics/costs/medicare-costs'],
-  ['tax', 'Tax brackets and standard deduction', 'Update them on the Roth window screen.', 'https://www.irs.gov/newsroom/'],
+  ['tax', 'Tax brackets and standard deduction', 'Update them on the Roth conversions screen.', 'https://www.irs.gov/newsroom/'],
   ['year', 'Move the plan\'s first year forward', 'Under "Advanced: plan years" in the assumptions.', ''],
   ['costs', 'One-time costs and travel budget', 'Add what you know is coming, remove what has passed.', ''],
   ['rmd', 'Required withdrawals', 'If either of you is old enough, take this year\'s required amount. See the Withdrawals screen.', '']];

@@ -1,4 +1,4 @@
-import { baseOrdinary, bracketCap } from './tax.js';
+import { baseOrdinary, bracketCap, federalTax } from './tax.js';
 // Retirement planning engine. A direct port of the workbook's RP Projection / SS Optimizer / RP Roth Window tabs.
 // Pure functions: plan object in, numbers out. No DOM, no network.
 export const RMD_TABLE = { 73: 27.4, 74: 26.5, 75: 25.5, 76: 24.6, 77: 23.7, 78: 22.9, 79: 22, 80: 21.1, 81: 20.2, 82: 19.4, 83: 18.5, 84: 17.7, 85: 16.8, 86: 16, 87: 15.2, 88: 14.4, 89: 13.7, 90: 12.9, 91: 12.2, 92: 11.5, 93: 10.8, 94: 10.1, 95: 9.5 };
@@ -86,15 +86,15 @@ export function project(plan) {
     let need = gap - (dr.cash + dr.taxable + dr.taxdef + dr.roth);
     for (const k of order) { if (need <= 0) break; const x = Math.min(avail[k] - dr[k], need); dr[k] += x; need -= x; }
     dr.taxdef = Math.max(dr.taxdef, Math.min(avail.taxdef, rmd));
-    const dCash = dr.cash, dTax = dr.taxable, dTD = dr.taxdef, dRoth = dr.roth, redeposit = Math.max(0, dCash + dTax + dTD + dRoth - gap), toRoth = inWin ? redeposit : 0;
+    const dCash = dr.cash, dTax = dr.taxable, dTD = dr.taxdef, dRoth = dr.roth, redeposit = Math.max(0, dCash + dTax + dTD + dRoth - gap), cOrd = inWin ? baseOrdinary(plan, { bPen, bSupp, bSS, jPen, jSS, salary: sal }) : 0, cTax = inWin && redeposit > 0 ? federalTax(plan, A, S.infl, cOrd + dTD) - federalTax(plan, A, S.infl, cOrd + dTD - redeposit) : 0, toRoth = inWin ? redeposit - cTax : 0;
     const extra = dTD - rmd, roomB = gB - rmdB, roomJ = gJ - rmdJ, roomT = roomB + roomJ;   // beyond the minimums, draw from both pro rata
     const tdB = Math.max(0, gB - rmdB - (roomT > 0 ? extra * roomB / roomT : 0)), tdJ = Math.max(0, gJ - rmdJ - (roomT > 0 ? extra * roomJ / roomT : 0));
     const ov = k => act[k] != null && act[k] !== '' ? Number(act[k]) : null;
     const cash = ov('cash') ?? (prev.cash * (1 + ret) - dCash);
-    const taxable = ov('taxable') ?? (prev.taxable * (1 + ret) - dTax + surplus + (redeposit - toRoth));
+    const taxable = ov('taxable') ?? (prev.taxable * (1 + ret) - dTax + surplus + (inWin ? 0 : redeposit));
     const taxdefOv = ov('taxdef'), taxdef = taxdefOv ?? (tdB + tdJ), sc = taxdefOv != null && tdB + tdJ > 0 ? taxdefOv / (tdB + tdJ) : 1;
     const roth = ov('roth') ?? (prev.roth * (1 + ret) - dRoth + toRoth);
-    rows.push({ year: A, bAge, jAge, ret, rmdB, rmdJ, tdB: tdB * sc, tdJ: tdJ * sc, rmdAgeB, rmdAgeJ, conv: toRoth, bPen, bSupp, bSS, jPen, jSS, salary: sal, income, living, travel, medB, planned, totalExp, gap, surplus, rmd,
+    rows.push({ year: A, bAge, jAge, ret, rmdB, rmdJ, tdB: tdB * sc, tdJ: tdJ * sc, rmdAgeB, rmdAgeJ, conv: toRoth, convTax: cTax, bPen, bSupp, bSS, jPen, jSS, salary: sal, income, living, travel, medB, planned, totalExp, gap, surplus, rmd,
       dCash, dTax, dTD, dRoth, cash, taxable, taxdef, roth, total: cash + taxable + taxdef + roth, unfunded: Math.max(0, gap - dCash - dTax - dTD - dRoth), bAlive: bAl, jAlive: jAl });
     prev = { cash, taxable, taxdef, roth, tdB: tdB * sc, tdJ: tdJ * sc };
   }
