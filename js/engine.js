@@ -90,12 +90,16 @@ export function project(plan) {
     const extra = dTD - rmd, roomB = gB - rmdB, roomJ = gJ - rmdJ, roomT = roomB + roomJ;   // beyond the minimums, draw from both pro rata
     const tdB = Math.max(0, gB - rmdB - (roomT > 0 ? extra * roomB / roomT : 0)), tdJ = Math.max(0, gJ - rmdJ - (roomT > 0 ? extra * roomJ / roomT : 0));
     const ov = k => act[k] != null && act[k] !== '' ? Number(act[k]) : null;
-    const cash = ov('cash') ?? (prev.cash * (1 + ret) - dCash);
-    const taxable = ov('taxable') ?? (prev.taxable * (1 + ret) - dTax + surplus + (inWin ? 0 : redeposit));
+    // federal tax on what comes out of TSP / IRA (the part not already paid out of a conversion), paid from taxable, then cash, then Roth
+    const bOrd = g.taxDraws === false ? 0 : baseOrdinary(plan, { bPen, bSupp, bSS, jPen, jSS, salary: sal }), oTax = g.taxDraws === false ? 0 : Math.max(0, federalTax(plan, A, S.infl, bOrd + dTD - (inWin ? redeposit : 0)) - federalTax(plan, A, S.infl, bOrd));
+    const c0 = prev.cash * (1 + ret) - dCash, t0 = prev.taxable * (1 + ret) - dTax + surplus + (inWin ? 0 : redeposit), r0 = prev.roth * (1 + ret) - dRoth + toRoth;
+    const pT = Math.min(oTax, Math.max(0, t0)), pC = Math.min(oTax - pT, Math.max(0, c0)), pR = Math.min(oTax - pT - pC, Math.max(0, r0)), taxLeft = oTax - pT - pC - pR;
+    const cash = ov('cash') ?? (c0 - pC);
+    const taxable = ov('taxable') ?? (t0 - pT);
     const taxdefOv = ov('taxdef'), taxdef = taxdefOv ?? (tdB + tdJ), sc = taxdefOv != null && tdB + tdJ > 0 ? taxdefOv / (tdB + tdJ) : 1;
-    const roth = ov('roth') ?? (prev.roth * (1 + ret) - dRoth + toRoth);
-    rows.push({ year: A, bAge, jAge, ret, rmdB, rmdJ, tdB: tdB * sc, tdJ: tdJ * sc, rmdAgeB, rmdAgeJ, conv: toRoth, convTax: cTax, bPen, bSupp, bSS, jPen, jSS, salary: sal, income, living, travel, medB, planned, totalExp, gap, surplus, rmd,
-      dCash, dTax, dTD, dRoth, cash, taxable, taxdef, roth, total: cash + taxable + taxdef + roth, unfunded: Math.max(0, gap - dCash - dTax - dTD - dRoth), bAlive: bAl, jAlive: jAl });
+    const roth = ov('roth') ?? (r0 - pR);
+    rows.push({ year: A, bAge, jAge, ret, rmdB, rmdJ, tdB: tdB * sc, tdJ: tdJ * sc, rmdAgeB, rmdAgeJ, conv: toRoth, convTax: cTax, drawTax: oTax, bPen, bSupp, bSS, jPen, jSS, salary: sal, income, living, travel, medB, planned, totalExp, gap, surplus, rmd,
+      dCash, dTax, dTD, dRoth, cash, taxable, taxdef, roth, total: cash + taxable + taxdef + roth, unfunded: Math.max(0, gap - dCash - dTax - dTD - dRoth) + taxLeft, bAlive: bAl, jAlive: jAl });
     prev = { cash, taxable, taxdef, roth, tdB: tdB * sc, tdJ: tdJ * sc };
   }
   return rows;

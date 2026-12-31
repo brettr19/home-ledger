@@ -19,7 +19,7 @@ export function compare(plan0, who) {
     const p = JSON.parse(JSON.stringify(plan0)); p.only = who; p.drawPlan = {}; p.global.draw = { [who]: { order, fill } };
     const rows = project(p), infl = scenarioOf(p).infl, last = rows[rows.length - 1];
     let tax = 0, costed = 0, g = 1; const ts = rows.map(r => federalTax(p, r.year, infl, baseOrdinary(p, r) + r.dTD, GAINS * r.dTax));
-    for (let i = rows.length - 1; i >= 0; i--) { tax += ts[i]; costed += Math.max(0, ts[i] - (rows[i].convTax || 0)) * g; g *= 1 + rows[i].ret; }   // conversion tax is already out of the balances
+    for (let i = rows.length - 1; i >= 0; i--) { tax += ts[i]; costed += Math.max(0, ts[i] - (rows[i].convTax || 0) - (rows[i].drawTax || 0)) * g; g *= 1 + rows[i].ret; }   // tax on TSP / IRA draws and conversions is already out of the balances; only capital-gains tax is counted here
     const firstRmd = rows.find(r => r.rmd > 0.5), peakRmd = Math.max(...rows.map(r => r.rmd));
     out.push({ key: oi + (fill ? 'f' : ''), name, order, fill, rows, tax, costed, end: last.total, tdEnd: last.taxdef, afterTax: last.total - HEIR * last.taxdef - costed,
       min: Math.min(...rows.map(r => r.total)), unfunded: rows.reduce((s, r) => s + r.unfunded, 0), firstRmd, peakRmd, conv: rows.reduce((s, r) => s + (r.conv || 0), 0), ts });
