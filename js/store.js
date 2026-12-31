@@ -171,7 +171,7 @@ export function putDoc(path, data) {
   f.data = data; f.dirty = true; f.ver = (f.ver || 0) + 1; persist(); schedule();
 }
 // Everyday spending (travel left out) averaged over the most recent full months in the ledger, one-time items excluded.
-export const TRAVEL_DEFAULTS = { food: .3, entertainment: .3, transportation: .15 };
+export const TRAVEL_DEFAULTS = { food: .3, entertainment: .3, transportation: .5 };
 // how much of each ledger category is counted as trip spending (so it comes out of everyday spending); the travel category is always 100%
 export function travelShares() { const d = getDoc('plan/shared.json'), t = Object.assign({}, TRAVEL_DEFAULTS, d && d.global && d.global.travelShares); return { groceries: t.food, dining: t.food, food_unsplit: t.food, entertainment: t.entertainment, travel: 0, transportation: t.transportation }; }
 export function ledgerBase(person, want = 12) {
