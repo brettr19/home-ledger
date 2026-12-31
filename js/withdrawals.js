@@ -1,7 +1,6 @@
 import * as S from './store.js';
 import { project, rmdAgeOf, RMD_TABLE, ACCOUNT_TYPES } from './engine.js';
 import { viewPlan, noPlan } from './planner.js';
-import { compare, labelOf } from './strategy.js';
 import { esc, money, toast, today } from './ui.js';
 
 const ORD0 = ['cash', 'taxable', 'taxdef', 'roth'];
@@ -17,7 +16,7 @@ const nm = (plan, k) => plan[k].name;
 export function renderWithdrawals(host, st, act) {
   const plan0 = S.getPlan(); if (!plan0) { host.innerHTML = noPlan(); return; }
   let root = document.createElement('div'); host.replaceChildren(root);
-  const plan = plan0, rows = project(plan), yr = st.wyear || Math.max(plan.global.startYear, new Date().getFullYear() + (new Date().getMonth() > 10 ? 1 : 0));
+  const plan = viewPlan(plan0, st.who), rows = project(plan), yr = st.wyear || Math.max(plan.global.startYear, new Date().getFullYear() + (new Date().getMonth() > 10 ? 1 : 0));
   const row = rows.find(r => r.year === yr) || rows[0], log = plan.withdrawals || [];
   const ppl = ['brett', 'julie'];
   const ages = [['Penalty-free withdrawals from TSP / IRA (age 59½)', 59.5, null], ['Earliest Social Security (62)', 62, null], ['Medicare (65)', 65, null], ['Full retirement age (Social Security)', null, 'fra'], ['Latest useful Social Security start (70)', 70, null], ['Required withdrawals begin', null, 'rmd']];
@@ -36,19 +35,7 @@ export function renderWithdrawals(host, st, act) {
   const accts = k => plan.accounts.filter(a => a.owner === k);
   const me = S.getCfg().person;
   const logRows = [...log].sort((a, b) => b.date.localeCompare(a.date)).map(w => `<tr><td>${w.date}</td><td style="text-align:left">${esc(nm(plan, w.owner))}</td><td style="text-align:left">${esc(w.acct)} <span class="badge">${esc((ACCOUNT_TYPES.find(t => t[1] === w.type) || ['', w.type])[0])}</span></td><td style="text-align:left;white-space:normal">${esc(w.note || '')}</td><td class="sum">${money(w.amount, 2)}</td><td><button class="btn dng" type="button" data-wdel="${esc(w.id)}" aria-label="Delete">×</button></td></tr>`).join('');
-  const cands = compare(plan), best = cands[0], base = cands.find(c => c.key === '0'), cur = cands.find(c => (c.fill === !!plan.global.fillRothBracket) && JSON.stringify(c.order) === JSON.stringify(plan.global.drawOrder || ORD0)) || base;
-  const thisY = new Date().getFullYear(), nextRow = best.rows.find(r => r.year >= thisY + (new Date().getMonth() > 10 ? 1 : 0)) || best.rows[0];
-  const dTax = base.ts.reduce((s, v) => s + v, 0) - best.tax;
-  const why = best === base ? 'The simplest approach comes out on top for your numbers.' : `${best.fill ? `Converting some TSP / IRA money to Roth each year before required withdrawals begin keeps ${money(Math.max(0, base.peakRmd - best.peakRmd))} a year less in required withdrawals at the peak and ` : ''}leaves you about <b>${money(best.afterTax - base.afterTax)} more after tax</b> by ${plan.global.endYear} than the simple order above (estimated federal tax over the plan: ${money(best.tax)} versus ${money(base.tax)}).`;
-  const stratCard = `<div class="card"><h3>Recommended order of withdrawals</h3>
-    <p style="font-size:15.5px;margin:4px 0 8px"><b>${esc(labelOf(best))}.</b></p><p>${why}</p>
-    <p class="note">${nextRow.year}: under this strategy the plan takes ${money(nextRow.dCash)} from cash, ${money(nextRow.dTax)} from taxable accounts, ${money(nextRow.dTD)} from TSP / IRA${nextRow.conv > 0.5 ? ` (${money(nextRow.conv)} of it moved into Roth)` : ''}, and ${money(nextRow.dRoth)} from Roth.</p>
-    <div class="btns">${cur === best ? '<span class="badge" style="margin:0">This is the strategy the plan is using now</span>' : '<button class="btn pri" id="use-strat" type="button">Use this strategy</button>'}</div>
-    <details style="margin-top:10px"><summary>Compare all ${cands.length} strategies</summary><div class="wrap" style="margin-top:8px;max-height:none"><table class="tbl"><thead><tr><th>Strategy</th><th>Keeps after tax</th><th>Federal tax over the plan (est.)</th><th>Biggest required withdrawal</th><th>Moved to Roth</th><th>Lowest balance</th></tr></thead><tbody>
-    ${cands.map(c => `<tr class="${c === best ? 'hl' : ''}"><td style="text-align:left;white-space:normal;min-width:300px">${esc(labelOf(c))}${c === cur ? ' <span class="badge">in use</span>' : ''}</td><td class="sum">${money(c.afterTax)}</td><td>${money(c.tax)}</td><td>${money(c.peakRmd)}</td><td>${c.conv > 0.5 ? money(c.conv) : '–'}</td><td>${money(c.min)}${c.unfunded > 1 ? ' <span class="bad">short</span>' : ''}</td></tr>`).join('')}</tbody></table></div></details>
-    <p class="note" style="margin-top:8px"><b>How this is figured.</b> Each strategy is run through your whole plan: your balances, ages, pensions, supplement, Social Security, spending, inflation, growth rates, and required-withdrawal ages. Each year's federal income tax is estimated (married filing jointly, current brackets rising with inflation, no state tax, ${Math.round(0.4 * 100)}% of taxable-account withdrawals treated as growth). "Keeps after tax" is your balance at the end, less tax on the TSP / IRA money still left (assumed ${Math.round(0.22 * 100)}%), less all the tax paid along the way, counted with the growth that money could have earned. It leaves out Medicare premium surcharges, state tax, and tax law changes. It's a way to compare approaches, not tax advice. Review it with a tax professional before converting money to Roth.</p></div>`;
   root.innerHTML = `
-  ${stratCard}
   <div class="nav"><button data-w="-1" aria-label="Earlier year">‹</button><h3>${yr}</h3><button data-w="1" aria-label="Later year">›</button></div>
   ${rmdCard}
   <div class="card"><h3>Key ages</h3>${ageTbl}</div>
@@ -58,7 +45,6 @@ export function renderWithdrawals(host, st, act) {
   <div class="card"><h3>The plan's withdrawals, year by year</h3><p class="note">Where the plan expects to take money from. It spends cash first, then taxable accounts, then TSP / IRA, then Roth. Required minimums are always taken first, even when they exceed what's needed. Confirm timing with a tax professional.</p>
     <div class="wrap" style="max-height:420px"><table class="tbl"><thead><tr><th>Year</th><th>Ages (B / J)</th><th>Spending beyond income</th><th>Required minimums</th><th>From cash</th><th>From taxable</th><th class="sum">From TSP / IRA</th><th>From Roth</th></tr></thead><tbody>${sched}</tbody></table></div></div>`;
   const q = s => root.querySelector(s);
-  const us = q('#use-strat'); if (us) us.addEventListener('click', () => { const p = S.getPlan(); p.global.drawOrder = best.order; p.global.fillRothBracket = best.fill; S.savePlan(p); toast('Strategy updated'); act('refresh'); });
   root.querySelectorAll('[data-w]').forEach(b => b.addEventListener('click', () => { st.wyear = yr + +b.dataset.w; act('refresh'); }));
   const fillAcc = () => { q('#w-a').innerHTML = accts(q('#w-o').value).map((a, i) => `<option value="${i}">${esc(a.name)} (${(ACCOUNT_TYPES.find(t => t[1] === a.type) || [''])[0]})</option>`).join(''); }; fillAcc(); q('#w-o').addEventListener('change', fillAcc);
   root.querySelectorAll('[data-calc-bal]').forEach(i => i.addEventListener('input', () => { const k = i.dataset.calcBal, e = root.querySelector(`[data-exact="${k}"]`), v = parseFloat(i.value.replace(/[$,\s]/g, '')); e.textContent = v > 0 ? 'Exact required minimum: ' + money(v / +e.dataset.div, 2) : ''; }));

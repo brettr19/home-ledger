@@ -1,7 +1,7 @@
 import * as S from './store.js';
 import { project, summary } from './engine.js';
 import { viewPlan, noPlan } from './planner.js';
-import { ORDERS } from './strategy.js';
+import { ORDERS, settingOf } from './strategy.js';
 import { esc, money, toast } from './ui.js';
 
 const INC = [['bPen', 'Brett pension', '#2b6cb0'], ['bSupp', 'Brett FERS supplement', '#ed8936'], ['bSS', 'Brett Social Security', '#ecc94b'], ['jPen', 'Julie pension', '#38b2ac'], ['jSS', 'Julie Social Security', '#a3c93a'], ['salary', 'Pay from work', '#a0aec0']];
@@ -19,7 +19,7 @@ const k = v => Math.abs(v) >= 1e6 ? '$' + (v / 1e6).toFixed(1) + 'M' : '$' + Mat
 export function renderIncomeChart(host, st, act) {
   const plan0 = S.getPlan(); if (!plan0) { host.innerHTML = noPlan(); return; }
   const root = document.createElement('div'); host.replaceChildren(root);
-  const who = st.who, indiv = who === 'brett' || who === 'julie', plan = viewPlan(plan0, who), g = plan.global;
+  const who = st.who, indiv = true, plan = viewPlan(plan0, who), g = plan.global, setting = settingOf(plan0, who);
   const thisYear = new Date().getFullYear(), all = project(plan), rows = all.filter(r => r.year >= thisYear);
   const sel = rows.find(r => r.year === st.cy) || rows[Math.min(1, rows.length - 1)]; st.cy = sel.year;
   const mask = r => ({ ...r, ...(who === 'brett' ? { jPen: 0, jSS: 0 } : who === 'julie' ? { bPen: 0, bSupp: 0, bSS: 0 } : {}) });
@@ -43,15 +43,15 @@ export function renderIncomeChart(host, st, act) {
   const legend = `<div class="legend"><b>Income</b>${series.map(s => `<span><i style="background:${s.c}"></i>${s.n}</span>`).join('')}<b style="margin-left:14px">Taken from savings</b>${drawS.map(s => `<span><i style="background:${s.c}"></i>${s.n}</span>`).join('')}<span style="margin-left:14px"><i style="background:var(--ink);height:4px;vertical-align:3px;width:16px"></i>Total spending</span></div>`;
   // ---- the year being decided ----
   const prevRow = all.find(r => r.year === sel.year - 1), start = plan0 && prevRow ? prevRow : null;
-  const chosen = (plan0.drawPlan || {})[sel.year] || null;
-  const base = JSON.parse(JSON.stringify(plan0)); if (base.drawPlan) delete base.drawPlan[sel.year];
-  const withIt = summary(plan0, project(plan0)), without = summary(base, project(base));
+  const chosen = ((plan0.drawPlan || {})[who] || {})[sel.year] || null;
+  const base = JSON.parse(JSON.stringify(plan0)); if (base.drawPlan && base.drawPlan[who]) delete base.drawPlan[who][sel.year];
+  const withIt = summary(plan, project(plan)), without = summary(viewPlan(base, who), project(viewPlan(base, who)));
   const diff = withIt.ending - without.ending;
   const bal = { cash: start ? start.cash : 0, taxable: start ? start.taxable : 0, taxdef: start ? start.taxdef : 0, roth: start ? start.roth : 0 };
   const ageTxt = who === 'julie' ? 'Julie ' + sel.jAge : who === 'brett' ? 'Brett ' + sel.bAge : 'Brett ' + sel.bAge + ', Julie ' + sel.jAge;
   const incLines = INC.filter(([f]) => mask(sel)[f] > 0.5).map(([f, n]) => `<tr><td>${n}</td><td>${money(mask(sel)[f])}</td></tr>`).join('');
-  const choose = DRW.map(([f, key, n]) => `<tr><td>${NAMES[key]}<small class="mute"> · about ${money(bal[key])} at the start of the year</small></td><td>${money(sel[f])}${key === 'taxdef' && sel.rmd > 0.5 ? `<div class="mute" style="font-size:12px">includes ${money(sel.rmd)} required</div>` : ''}</td><td><input class="pick" data-k="${key}" inputmode="decimal" ${indiv ? 'disabled' : ''} placeholder="auto" value="${chosen && chosen[key] != null ? chosen[key] : ''}" style="width:120px;text-align:right"></td></tr>`).join('');
-  root.innerHTML = `<div class="fil"><label class="scn">When money is needed, take it first from <select id="ord">${ORDERS.map(([n, o], i) => `<option value="${i}"${JSON.stringify(g.drawOrder || ORDERS[0][1]) === JSON.stringify(o) ? ' selected' : ''}>${n}</option>`).join('')}</select></label>${indiv ? '<span class="mute">Choices for a single year apply to the household view.</span>' : ''}</div>
+  const choose = DRW.map(([f, key, n]) => `<tr><td>${NAMES[key]}<small class="mute"> · about ${money(bal[key])} at the start of the year</small></td><td>${money(sel[f])}${key === 'taxdef' && sel.rmd > 0.5 ? `<div class="mute" style="font-size:12px">includes ${money(sel.rmd)} required</div>` : ''}</td><td><input class="pick" data-k="${key}" inputmode="decimal" placeholder="auto" value="${chosen && chosen[key] != null ? chosen[key] : ''}" style="width:120px;text-align:right"></td></tr>`).join('');
+  root.innerHTML = `<div class="fil"><label class="scn">When money is needed, take it first from <select id="ord">${ORDERS.map(([n, o], i) => `<option value="${i}"${JSON.stringify(setting.order) === JSON.stringify(o) ? ' selected' : ''}>${n}</option>`).join('')}</select></label><label class="scn" style="margin-left:14px"><input type="checkbox" id="fillr"${setting.fill ? ' checked' : ''}> Move TSP / IRA money into Roth each year before required withdrawals begin</label></div>
   <div class="card" style="position:relative"><svg id="ic" class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Income and savings withdrawals by year, with spending line">${svg}</svg><div id="tip" class="tip" hidden></div>${legend}
     <p class="note">Each bar is one year. The colors from the bottom up show where that year's money comes from: guaranteed income first, then what has to come out of savings. The black line is what you plan to spend. Where a bar rises above the line, there's more coming in than going out, and the extra is saved. A red <b style="color:#c0392b">!</b> means that year can't be covered. Click a year to look at it, and choose where its money should come from.</p></div>
   <div class="grid g2"><div class="card"><h3>${sel.year} <span class="badge">${ageTxt}</span></h3>
@@ -66,19 +66,20 @@ export function renderIncomeChart(host, st, act) {
     <p class="note">Type an amount to take that much from a source. Whatever is still needed is filled in using the order above. Leave a box on "auto" to let the plan decide. Required minimums are always taken.</p>
     ${chosen ? `<div class="btns"><button class="btn" id="clr" type="button">Go back to automatic for ${sel.year}</button></div><p class="note">With your choice, the plan ends in ${g.endYear} with ${money(withIt.ending)}, which is <b class="${diff >= 0 ? 'good' : 'bad'}">${diff >= 0 ? money(diff) + ' more' : money(-diff) + ' less'}</b> than automatic.</p>` : ''}</div></div>`;
   const q = s => root.querySelector(s), tip = q('#tip');
-  q('#ord').addEventListener('change', ev => { const p = S.getPlan(); p.global.drawOrder = ORDERS[+ev.target.value][1]; S.savePlan(p); act('refresh'); });
+  q('#ord').addEventListener('change', ev => { const p = S.getPlan(); p.global.draw = p.global.draw || {}; p.global.draw[who] = Object.assign({}, settingOf(p, who), { order: ORDERS[+ev.target.value][1] }); S.savePlan(p); act('refresh'); });
+  q('#fillr').addEventListener('change', ev => { const p = S.getPlan(); p.global.draw = p.global.draw || {}; p.global.draw[who] = Object.assign({}, settingOf(p, who), { fill: ev.target.checked }); S.savePlan(p); act('refresh'); });
   q('#ic').addEventListener('click', ev => { const i = ev.target.dataset && ev.target.dataset.i; if (i != null) { st.cy = R[+i].year; act('refresh'); } });
   q('#ic').addEventListener('mousemove', ev => { const i = ev.target.dataset && ev.target.dataset.i; if (i == null) { tip.hidden = true; return; } const r = R[+i], box = q('#ic').getBoundingClientRect(), wrap = tip.parentElement.getBoundingClientRect();
     tip.innerHTML = `<b>${r.year}</b> · spending ${money(r.totalExp)}<br>` + series.filter(s => r[s.f] > 0.5).map(s => `<span><i style="background:${s.c}"></i>${s.n} ${money(r[s.f])}</span>`).join('<br>') + (drawS.some(s => r[s.f] > 0.5) ? '<hr>' + drawS.filter(s => r[s.f] > 0.5).map(s => `<span><i style="background:${s.c}"></i>${s.n} ${money(r[s.f])}</span>`).join('<br>') : '');
     tip.hidden = false; const tx = ev.clientX - wrap.left + 14; tip.style.left = Math.min(tx, wrap.width - tip.offsetWidth - 8) + 'px'; tip.style.top = Math.max(8, ev.clientY - wrap.top - tip.offsetHeight - 10) + 'px'; });
   q('#ic').addEventListener('mouseleave', () => { tip.hidden = true; });
   root.querySelectorAll('.pick').forEach(inp => inp.addEventListener('change', () => {
-    const p = S.getPlan(), cur = Object.assign({}, (p.drawPlan || {})[sel.year] || {});
+    const p = S.getPlan(); p.drawPlan = p.drawPlan || {}; p.drawPlan[who] = p.drawPlan[who] || {}; const cur = Object.assign({}, p.drawPlan[who][sel.year] || {});
     const v = inp.value.trim() === '' ? null : parseFloat(inp.value.replace(/[$,\s]/g, ''));
     if (v !== null && !(v >= 0)) return toast('That doesn\'t look like a number');
     if (v === null) delete cur[inp.dataset.k]; else cur[inp.dataset.k] = v;
-    p.drawPlan = p.drawPlan || {}; if (Object.keys(cur).length) p.drawPlan[sel.year] = cur; else delete p.drawPlan[sel.year];
+    if (Object.keys(cur).length) p.drawPlan[who][sel.year] = cur; else delete p.drawPlan[who][sel.year];
     S.savePlan(p); act('refresh');
   }));
-  const c = q('#clr'); if (c) c.addEventListener('click', () => { const p = S.getPlan(); if (p.drawPlan) delete p.drawPlan[sel.year]; S.savePlan(p); act('refresh'); });
+  const c = q('#clr'); if (c) c.addEventListener('click', () => { const p = S.getPlan(); if (p.drawPlan && p.drawPlan[who]) delete p.drawPlan[who][sel.year]; S.savePlan(p); act('refresh'); });
 }

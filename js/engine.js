@@ -78,10 +78,10 @@ export function project(plan) {
     // Where the money comes from. Default order is cash, taxable, TSP/IRA, Roth (or the order you pick); amounts you choose for a
     // specific year are taken first; any shortfall is filled in order; required minimums are always taken from TSP/IRA.
     const avail = { cash: prev.cash * (1 + ret), taxable: prev.taxable * (1 + ret), taxdef: gB + gJ, roth: prev.roth * (1 + ret) };
-    const order = g.drawOrder && g.drawOrder.length === 4 ? g.drawOrder : ['cash', 'taxable', 'taxdef', 'roth'], want = (plan.drawPlan || {})[A], dr = { cash: 0, taxable: 0, taxdef: 0, roth: 0 };
-    if (want && !only) for (const k of order) dr[k] = Math.min(avail[k], Math.max(0, Number(want[k]) || 0));
+    const dcfg = (only && g.draw && g.draw[only]) || {}, ord0 = dcfg.order || g.drawOrder, order = ord0 && ord0.length === 4 ? ord0 : ['cash', 'taxable', 'taxdef', 'roth'], fill = only ? !!dcfg.fill : !!g.fillRothBracket, want = only ? ((plan.drawPlan || {})[only] || {})[A] : null, dr = { cash: 0, taxable: 0, taxdef: 0, roth: 0 };
+    if (want) for (const k of order) dr[k] = Math.min(avail[k], Math.max(0, Number(want[k]) || 0));
     // optional strategy: in the years before required withdrawals begin, draw (convert) from TSP/IRA up to the top of the 22% bracket; the extra goes into Roth
-    const inWin = !!g.fillRothBracket && !only && A > Math.max(bRet.y, jRet.y) && A < Math.min(bY + rmdAgeB, jY + rmdAgeJ);
+    const inWin = fill && (only ? (only === 'brett' ? A > bRet.y && A < bY + rmdAgeB : A > jRet.y && A < jY + rmdAgeJ) : A > Math.max(bRet.y, jRet.y) && A < Math.min(bY + rmdAgeB, jY + rmdAgeJ));
     if (inWin) dr.taxdef = Math.max(dr.taxdef, Math.min(avail.taxdef, Math.max(0, bracketCap(plan, A, S.infl) - baseOrdinary(plan, { bPen, bSupp, bSS, jPen, jSS, salary: sal }))));
     let need = gap - (dr.cash + dr.taxable + dr.taxdef + dr.roth);
     for (const k of order) { if (need <= 0) break; const x = Math.min(avail[k] - dr[k], need); dr[k] += x; need -= x; }

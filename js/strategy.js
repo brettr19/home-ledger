@@ -1,4 +1,6 @@
+import * as S from './store.js';
 import { project, scenarioOf } from './engine.js';
+import { esc, money, toast } from './ui.js';
 import { baseOrdinary, federalTax } from './tax.js';
 
 export const ORDERS = [
@@ -11,10 +13,10 @@ const GAINS = 0.4;        // share of a taxable-account withdrawal that is growt
 const HEIR = 0.22;        // tax rate assumed on whatever TSP / IRA money is left at the end
 
 // run every strategy on this plan and score it by what you'd keep after federal income tax
-export function compare(plan0) {
+export function compare(plan0, who) {
   const out = [];
   for (const fill of [false, true]) ORDERS.forEach(([name, order], oi) => {
-    const p = JSON.parse(JSON.stringify(plan0)); p.only = undefined; p.drawPlan = {}; p.global.drawOrder = order; p.global.fillRothBracket = fill;
+    const p = JSON.parse(JSON.stringify(plan0)); p.only = who; p.drawPlan = {}; p.global.draw = { [who]: { order, fill } };
     const rows = project(p), infl = scenarioOf(p).infl, last = rows[rows.length - 1];
     let tax = 0, costed = 0, g = 1; const ts = rows.map(r => federalTax(p, r.year, infl, baseOrdinary(p, r) + r.dTD, GAINS * r.dTax));
     for (let i = rows.length - 1; i >= 0; i--) { tax += ts[i]; costed += ts[i] * g; g *= 1 + rows[i].ret; }
@@ -25,4 +27,22 @@ export function compare(plan0) {
   out.sort((a, b) => (a.unfunded > 1 ? 1 : 0) - (b.unfunded > 1 ? 1 : 0) || b.afterTax - a.afterTax);
   return out;
 }
+export const settingOf = (plan, who) => { const d = (plan.global.draw || {})[who] || {}; return { order: d.order || ORDERS[0][1], fill: !!d.fill }; };
 export const labelOf = c => c.name + (c.fill ? ', and convert TSP / IRA to Roth up to the 22% bracket before required withdrawals begin' : '');
+
+// the "Recommended order of withdrawals" card for one person; returns html and a function that wires its button
+export function strategyCard(plan0, who, act) {
+  const nm = who === 'brett' ? 'Brett' : 'Julie', cands = compare(plan0, who), best = cands[0], base = cands.find(c => c.key === '0');
+  const st = settingOf(plan0, who), cur = cands.find(c => c.fill === st.fill && JSON.stringify(c.order) === JSON.stringify(st.order)) || base;
+  const endY = plan0.global.endYear, nextRow = best.rows.find(r => r.year >= new Date().getFullYear() + (new Date().getMonth() > 10 ? 1 : 0)) || best.rows[0];
+  const why = best === base ? 'The simplest approach comes out on top for these numbers.' : `${best.fill ? `Converting some TSP / IRA money to Roth each year before required withdrawals begin brings the biggest required withdrawal down from ${money(base.peakRmd)} to ${money(best.peakRmd)}, and ` : ''}leaves about <b>${money(best.afterTax - base.afterTax)} more after tax</b> by ${endY} than the simple order (estimated federal tax over the plan: ${money(best.tax)} versus ${money(base.tax)}).`;
+  const html = `<div class="card"><h3>Recommended order of withdrawals for ${nm}</h3>
+    <p style="font-size:15.5px;margin:4px 0 8px"><b>${esc(labelOf(best))}.</b></p><p>${why}</p>
+    <p class="note">${nextRow.year}: this strategy takes ${money(nextRow.dCash)} from cash, ${money(nextRow.dTax)} from taxable accounts, ${money(nextRow.dTD)} from TSP / IRA${nextRow.conv > 0.5 ? ` (${money(nextRow.conv)} of it moved into Roth)` : ''}, and ${money(nextRow.dRoth)} from Roth.</p>
+    <div class="btns">${cur === best ? '<span class="badge" style="margin:0">This is the strategy the plan is using now</span>' : '<button class="btn pri" id="use-strat" type="button">Use this strategy</button>'}</div>
+    <details style="margin-top:10px"><summary>Compare all ${cands.length} strategies</summary><div class="wrap" style="margin-top:8px;max-height:none"><table class="tbl"><thead><tr><th>Strategy</th><th>Keeps after tax</th><th>Federal tax over the plan (est.)</th><th>Biggest required withdrawal</th><th>Moved to Roth</th><th>Lowest balance</th></tr></thead><tbody>
+    ${cands.map(c => `<tr class="${c === best ? 'hl' : ''}"><td style="text-align:left;white-space:normal;min-width:300px">${esc(labelOf(c))}${c === cur ? ' <span class="badge">in use</span>' : ''}</td><td class="sum">${money(c.afterTax)}</td><td>${money(c.tax)}</td><td>${money(c.peakRmd)}</td><td>${c.conv > 0.5 ? money(c.conv) : '–'}</td><td>${money(c.min)}${c.unfunded > 1 ? ' <span class="bad">short</span>' : ''}</td></tr>`).join('')}</tbody></table></div></details>
+    <p class="note" style="margin-top:8px"><b>How this is figured.</b> Each strategy is run through ${nm}'s own plan: ${nm}'s accounts, ages, pension, Social Security, spending, inflation, growth and required-withdrawal age. Each year's federal income tax is estimated (half of a joint return, current brackets rising with inflation, no state tax, ${Math.round(GAINS * 100)}% of taxable-account withdrawals treated as growth). "Keeps after tax" is the ending balance, less tax on the TSP / IRA money still left (assumed ${Math.round(HEIR * 100)}%), less all the tax paid along the way, counted with the growth that money could have earned. It leaves out Medicare premium surcharges, state tax and tax law changes. It's a way to compare approaches, not tax advice. Review it with a tax professional before converting money to Roth.</p></div>`;
+  const bind = root => { const b = root.querySelector('#use-strat'); if (b) b.addEventListener('click', () => { const p = S.getPlan(); p.global.draw = p.global.draw || {}; p.global.draw[who] = { order: best.order, fill: best.fill }; S.savePlan(p); toast('Strategy updated'); act('refresh'); }); };
+  return { html, bind };
+}

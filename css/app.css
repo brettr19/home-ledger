@@ -9,7 +9,7 @@ button{cursor:pointer}
 .side{width:224px;flex:0 0 224px;background:var(--side);color:var(--side-ink);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;padding:16px 12px}
 .brand{display:flex;gap:10px;align-items:center;padding:4px 6px 16px}
 .brand h1{font-size:16px;color:#fff}.brand small{color:#8fa79d}
-.logo{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:#3b7565;color:#fff;font-weight:700;font-size:13px}
+.logo{display:block;width:34px;height:34px;line-height:0}.logo svg{display:block}
 #nav .grp{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:#7f988d;margin:16px 8px 4px}
 #nav button{display:flex;width:100%;align-items:center;gap:10px;border:0;background:none;color:var(--side-ink);padding:8px 10px;border-radius:8px;text-align:left;font-size:14px}
 #nav button:hover{background:rgba(255,255,255,.07)}

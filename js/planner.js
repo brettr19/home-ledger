@@ -1,3 +1,5 @@
+import { renderIncomeChart } from './incomechart.js';
+import { strategyCard } from './strategy.js';
 import * as S from './store.js';
 import { project, summary, ssOptimizer, rothWindow, scenarioOf, netPension, netSupp, netSS, startBalances } from './engine.js';
 import { stacked, lines, COL } from './charts.js';
@@ -20,15 +22,15 @@ function ledgerSnapshot(ppl = S.PEOPLE.map(p => p[0])) {   // average month from
   return null;
 }
 
-export function renderDashboard(root, st) {
+export function renderDashboard(root, st, act) {
   const plan0 = S.getPlan(); if (!plan0) { root.innerHTML = noPlan(); return; }
-  const who = st.who, plan = viewPlan(plan0, who), nm = who === 'brett' ? 'Brett' : who === 'julie' ? 'Julie' : 'Household';
-  const rows = project(plan), sm = summary(plan, rows), sc = scenarioOf(plan), snap = ledgerSnapshot(who === 'household' ? undefined : [who]);
+  const who = st.who, plan = viewPlan(plan0, who), nm = who === 'julie' ? 'Julie' : 'Brett';
+  const rows = project(plan), sm = summary(plan, rows), sc = scenarioOf(plan), snap = ledgerSnapshot([who]);
   const worst = sm.outcome.startsWith('Runs short');
   const scn = plan.global.scenarios.map(s => { const r = project(withScenario(plan, s.name)), q = summary(plan, r); return { name: s.name, end: q.ending, min: q.min, out: q.outcome, cur: s.name === plan.global.scenario }; });
   const yrs = rows.map(r => r.year);
   root.innerHTML = `
-  ${who === 'household' ? '' : `<p class="note" style="margin:0 0 10px"><b>${nm} on his or her own:</b> ${nm}'s accounts, pension, supplement and Social Security, ${nm}'s everyday spending and Medicare, and half of the travel and one-time costs. It shows each of your shares; it isn't a prediction that anything changes.</p>`}
+  <p class="note" style="margin:0 0 10px"><b>${nm}'s plan on its own:</b> ${nm}'s accounts, pension${who === 'brett' ? ', supplement' : ''} and Social Security, everyday spending and Medicare, and half of the travel and one-time costs.</p>
   ${[plan0.brett, plan0.julie].some(x => x.status !== 'final') ? `<p class="note" style="margin:0 0 10px">Still estimates: ${[plan0.brett, plan0.julie].filter(x => x.status !== 'final').map(x => esc(x.name)).join(' and ')}'s retirement numbers. Mark them Final in Plan inputs once confirmed.</p>` : ''}
   <div class="grid g4" style="margin-bottom:14px">
     <div class="kpi"><small>${nm}: savings &amp; investments today</small><b>${money(sm.start)}</b><span>All accounts plus leave payouts</span></div>
@@ -36,11 +38,10 @@ export function renderDashboard(root, st) {
     <div class="kpi"><small>Lowest balance on the way</small><b>${money(sm.min)}</b><span>The tightest point of the plan</span></div>
     <div class="kpi"><small>Outcome</small><b class="${worst ? 'exp' : 'inc'}" style="font-size:19px;line-height:1.5">${esc(sm.outcome)}</b><span>Inflation ${(sc.infl * 100).toFixed(1)}% · returns ${((rows[0].ret) * 100).toFixed(1)}%</span></div>
   </div>
+  <div id="dc"></div><div id="sc"></div>
   <div class="grid g21">
     <div>
       <div class="card"><h3>Where the money is, year by year</h3>${stacked(yrs, [['Cash', 'cash'], ['Taxable', 'taxable'], ['Tax-deferred (TSP / IRA)', 'taxdef'], ['Roth', 'roth']].map(([n, k]) => ({ name: n, color: COL[k], vals: rows.map(r => r[k]) })))}</div>
-      <div class="card"><h3>Income you can count on vs. what you spend</h3>${lines(yrs, [{ name: 'Pension, supplement, Social Security, pay', color: COL.inc, vals: rows.map(r => r.income) }, { name: 'Total spending', color: COL.exp, vals: rows.map(r => r.totalExp) }])}
-        <p class="note">Where spending is higher than income, the difference comes out of your savings (the "draw").</p></div>
     </div>
     <div>
       <div class="card"><h3>What-if scenarios</h3><table class="tbl"><thead><tr><th>Scenario</th><th>In ${sm.endYear}</th><th>Lowest</th></tr></thead><tbody>
@@ -51,6 +52,8 @@ export function renderDashboard(root, st) {
         <tr><td>Guaranteed income</td><td>${money(sm.guaranteed)}</td></tr><tr><td>Spending</td><td>${money(sm.expenses)}</td></tr><tr><td>Taken from savings</td><td>${money(sm.draws)}</td></tr><tr><td>Required withdrawals (RMD)</td><td>${money(sm.rmds)}</td></tr></tbody></table></div>
     </div>
   </div>`;
+  renderIncomeChart(root.querySelector('#dc'), st, act);
+  const sc2 = strategyCard(plan0, who, act); root.querySelector('#sc').innerHTML = sc2.html; sc2.bind(root);
 }
 
 const GROUPS = [['inc', 'Income'], ['exp', 'Spending'], ['draw', 'Where withdrawals come from'], ['bal', 'Account balances']];
