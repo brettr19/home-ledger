@@ -1,4 +1,4 @@
-import { baseOrdinary, capForRate, federalTax } from './tax.js';
+import { baseOrdinary, capForRate, federalTax, stateTax } from './tax.js';
 // Retirement planning engine. A direct port of the workbook's RP Projection / SS Optimizer / RP Roth Window tabs.
 // Pure functions: plan object in, numbers out. No DOM, no network.
 export const RMD_TABLE = { 73: 27.4, 74: 26.5, 75: 25.5, 76: 24.6, 77: 23.7, 78: 22.9, 79: 22, 80: 21.1, 81: 20.2, 82: 19.4, 83: 18.5, 84: 17.7, 85: 16.8, 86: 16, 87: 15.2, 88: 14.4, 89: 13.7, 90: 12.9, 91: 12.2, 92: 11.5, 93: 10.8, 94: 10.1, 95: 9.5 };
@@ -79,13 +79,16 @@ export function project(plan) {
     const sal = mb * (B.netSalary || 0) * (A > bRet.y ? 0 : A === bRet.y ? bRet.m : 12) * (1 + (g.salaryRaise || 0)) ** (A - g.startYear)
       + mj * (J.netSalary || 0) * (A > jRet.y ? 0 : A === jRet.y ? jRet.m : 12) * (1 + (g.salaryRaise || 0)) ** (A - g.startYear);
     const income = mb * (bPen + bSupp + bSS) + mj * (jPen + jSS) + sal;
-    const living = (mb * (B.baseMonthly || 0) + mj * (J.baseMonthly || 0)) * 12 * f * aliveFactor * S.livingMult;
+    const living = (mb * (B.baseLive ?? (B.baseMonthly || 0)) + mj * (J.baseLive ?? (J.baseMonthly || 0))) * 12 * f * aliveFactor * S.livingMult;
     const travel = S.travel * share * f * aliveFactor;
     const pgf = wb ? f : (1 + (g.fehbInc || 0)) ** (A - g.startYear);   // Part B premiums have risen faster than prices
     const pb = (P, age, al, m) => { if (age < 65 || !al || !m) return 0; const at = P.partBAge === 0 ? 999 : Number(P.partBAge) > 65 ? Number(P.partBAge) : 65;
       return age >= at ? g.partB * 12 * (1 + 0.1 * Math.floor(at - 65)) * pgf : (P.noPartBExtra != null && P.noPartBExtra !== '' ? Number(P.noPartBExtra) : 2000) * f; };   // Part B premium (with any late penalty), or the extra out-of-pocket cost of not having it yet
     const medB = pb(B, bAge, bAl, mb) + pb(J, jAge, jAl, mj);
-    const planned = sum((plan.planned || []).filter(x => Number(x.year) === A).map(x => (Number(x.amount) || 0) * share));
+    const planned = sum((plan.planned || []).map(x => {
+      const y0 = Number(x.year), ev = Number(x.every) > 0 ? A >= y0 && (A - y0) % Number(x.every) === 0 : A === y0; if (!ev) return 0;
+      const mine = wb ? share : x.who === 'brett' ? (only ? (only === 'brett' ? 1 : 0) : 1) : x.who === 'julie' ? (only ? (only === 'julie' ? 1 : 0) : 1) : share;   // whose cost it is; "both" is split in each person's own view
+      return (Number(x.amount) || 0) * mine * (wb ? 1 : f); }));   // amounts are in today's dollars
     const totalExp = act.expenses != null && act.expenses !== '' ? Number(act.expenses) : living + travel + medB + planned;
     const gap = Math.max(0, totalExp - income), surplus = Math.max(0, income - totalExp);
     const gB = prev.tdB * (1 + ret), gJ = prev.tdJ * (1 + ret), div = a => RMD_TABLE[Math.min(Math.max(a, 73), 95)];
@@ -101,9 +104,9 @@ export function project(plan) {
     let need = gap - (dr.cash + dr.taxable + dr.taxdef + dr.roth);
     for (const k of order) { if (need <= 0) break; const x = Math.min(avail[k] - dr[k], need); dr[k] += x; need -= x; }
     dr.taxdef = Math.max(dr.taxdef, Math.min(avail.taxdef, rmd));
-    const dCash = dr.cash, dTax = dr.taxable, dTD = dr.taxdef, dRoth = dr.roth, redeposit = Math.max(0, dCash + dTax + dTD + dRoth - gap), cOrd = inWin ? baseOrdinary(plan, { bPen, bSupp, bSS, jPen, jSS, salary: sal }) : 0, cTax = inWin && redeposit > 0 ? federalTax(plan, A, S.infl, cOrd + dTD) - federalTax(plan, A, S.infl, cOrd + dTD - redeposit) : 0, toRoth = inWin ? redeposit - cTax : 0;
+    const dCash = dr.cash, dTax = dr.taxable, dTD = dr.taxdef, dRoth = dr.roth, redeposit = Math.max(0, dCash + dTax + dTD + dRoth - gap), cOrd = inWin ? baseOrdinary(plan, { bPen, bSupp, bSS, jPen, jSS, salary: sal }) : 0, stR = { bPen, bSupp, bSS, jPen, jSS, salary: sal }, cTax = inWin && redeposit > 0 ? federalTax(plan, A, S.infl, cOrd + dTD) - federalTax(plan, A, S.infl, cOrd + dTD - redeposit) + (wb ? 0 : stateTax(plan, A, S.infl, stR, dTD) - stateTax(plan, A, S.infl, stR, dTD - redeposit)) : 0, toRoth = inWin ? redeposit - cTax : 0;
     // federal tax on what comes out of TSP / IRA (the part not already paid out of a conversion), paid from taxable, then cash, then Roth
-    const bOrd = wb || g.taxDraws === false ? 0 : baseOrdinary(plan, { bPen, bSupp, bSS, jPen, jSS, salary: sal }), oTax = wb || g.taxDraws === false ? 0 : Math.max(0, federalTax(plan, A, S.infl, bOrd + dTD - (inWin ? redeposit : 0), 0.4 * dTax) - federalTax(plan, A, S.infl, bOrd));   // includes tax on the growth part of taxable-account sales
+    const bOrd = wb || g.taxDraws === false ? 0 : baseOrdinary(plan, { bPen, bSupp, bSS, jPen, jSS, salary: sal }), oTax = wb || g.taxDraws === false ? 0 : Math.max(0, federalTax(plan, A, S.infl, bOrd + dTD - (inWin ? redeposit : 0), 0.4 * dTax) - federalTax(plan, A, S.infl, bOrd)) + (wb || g.taxDraws === false ? 0 : stateTax(plan, A, S.infl, stR, dTD - (inWin ? redeposit : 0)));   // includes tax on the growth part of taxable-account sales, and Missouri tax
     const c0 = prev.cash * (1 + ret) - dCash, t0 = prev.taxable * (1 + ret) - dTax + surplus + (inWin ? 0 : redeposit), r0 = prev.roth * (1 + ret) - dRoth + toRoth;
     const pT = Math.min(oTax, Math.max(0, t0)), pC = Math.min(oTax - pT, Math.max(0, c0)), pR = Math.min(oTax - pT - pC, Math.max(0, r0)), taxLeft = oTax - pT - pC - pR;
     const tg = 1 - 0.24, taxX = taxLeft > 0 ? Math.min(Math.max(0, avail.taxdef - dTD), taxLeft / tg) : 0, unpaid = Math.max(0, taxLeft - taxX * tg);   // if cash, taxable and Roth are used up, the tax is paid out of TSP / IRA (grossed up)

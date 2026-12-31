@@ -170,16 +170,32 @@ export function putDoc(path, data) {
   const f = files[path] || (files[path] = { data, sha: null, dirty: false, ver: 0 });
   f.data = data; f.dirty = true; f.ver = (f.ver || 0) + 1; persist(); schedule();
 }
+// Everyday spending (travel left out) averaged over the most recent full months in the ledger, one-time items excluded.
+const TRAVEL_SHARE = { groceries: .82, dining: .82, food_unsplit: .82, entertainment: .35, travel: 0, transportation: .15 };
+export function ledgerBase(person, want = 12) {
+  const now = new Date(), cy = now.getFullYear(), cm = now.getMonth();   // cm = months completed this year
+  for (let y = cy; y >= 2025; y--) {
+    if (!hasYear(y, [person])) continue;
+    const T = yearTotals(y, [person], false), last = y === cy ? Math.max(0, cm) : 12, idx = [];
+    for (let i = 0; i < last; i++) if (Object.values(T.x).reduce((s, a) => s + a[i], 0) > 0) idx.push(i);
+    const take = idx.slice(-want); if (!take.length) continue;
+    let rec = 0; for (const i of take) for (const [c, a] of Object.entries(T.x)) rec += a[i] * (c in TRAVEL_SHARE ? 1 - TRAVEL_SHARE[c] : 1);
+    return { year: y, months: take.length, base: rec / take.length };
+  }
+  return null;
+}
 export function getPlan() {
   const cl = o => (o == null ? o : JSON.parse(JSON.stringify(o)));     // a copy, so edits are compared against what's saved
   const sh = getDoc('plan/shared.json'), b = getDoc('plan/brett.json'), j = getDoc('plan/julie.json');
   if (!sh || !b || !j) return null;
   const plan = cl({ v: 1, global: sh.global, survivor: sh.survivor, planned: sh.planned || [], actuals: sh.actuals || {}, drawPlan: sh.drawPlan || {},
     brett: b.info, julie: j.info, accounts: [].concat(b.accounts || [], j.accounts || []), withdrawals: [].concat(b.withdrawals || [], j.withdrawals || []) });
-  for (const k of ['brett', 'julie']) if (plan[k].dob) plan[k].fra = fraOf(plan[k].dob);   // set by the birth year, not typed
+  for (const k of ['brett', 'julie']) { if (plan[k].dob) plan[k].fra = fraOf(plan[k].dob);   // set by the birth year, not typed
+    if (plan[k].spendFrom === 'ledger') { const L = ledgerBase(k, 12); if (L && L.months >= 6) plan[k].baseLive = L.base; } }
   return plan;
 }
 export function savePlan(plan) {         // split the assembled plan back into its three files
+  plan = Object.assign({}, plan, { brett: Object.assign({}, plan.brett), julie: Object.assign({}, plan.julie) }); delete plan.brett.baseLive; delete plan.julie.baseLive;   // the live ledger figure is never saved
   const sh = { v: 1, kind: 'shared', global: plan.global, survivor: plan.survivor, planned: plan.planned, actuals: plan.actuals, drawPlan: plan.drawPlan || {} };
   const b = { v: 1, kind: 'person', person: 'brett', info: plan.brett, accounts: plan.accounts.filter(a => a.owner === 'brett'), withdrawals: (plan.withdrawals || []).filter(w => w.owner === 'brett') };
   const j = { v: 1, kind: 'person', person: 'julie', info: plan.julie, accounts: plan.accounts.filter(a => a.owner === 'julie'), withdrawals: (plan.withdrawals || []).filter(w => w.owner === 'julie') };

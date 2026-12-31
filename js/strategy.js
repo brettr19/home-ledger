@@ -1,7 +1,7 @@
 import * as S from './store.js';
 import { project, scenarioOf } from './engine.js';
 import { esc, money, toast, firstPlanYear } from './ui.js';
-import { baseOrdinary, federalTax, capForRate, marginalRate, BRACKET_RATES } from './tax.js';
+import { baseOrdinary, federalTax, capForRate, marginalRate, BRACKET_RATES, stateTax } from './tax.js';
 
 export const ORDERS = [
   ['Cash, then taxable, then TSP / IRA, then Roth', ['cash', 'taxable', 'taxdef', 'roth']],
@@ -18,7 +18,7 @@ export function compare(plan0, who) {
   for (const fill of [0, .12, .22, .24]) ORDERS.forEach(([name, order], oi) => {
     const p = JSON.parse(JSON.stringify(plan0)); p.only = who; p.drawPlan = {}; p.global.draw = { [who]: { order, fillRate: fill } };
     const rows = project(p), infl = scenarioOf(p).infl, last = rows[rows.length - 1];
-    let tax = 0, costed = 0, g = 1; const ts = rows.map(r => federalTax(p, r.year, infl, baseOrdinary(p, r) + r.dTD, GAINS * r.dTax));
+    let tax = 0, costed = 0, g = 1; const ts = rows.map(r => federalTax(p, r.year, infl, baseOrdinary(p, r) + r.dTD, GAINS * r.dTax) + stateTax(p, r.year, infl, r, r.dTD));
     for (let i = rows.length - 1; i >= 0; i--) { tax += ts[i]; costed += Math.max(0, ts[i] - (rows[i].convTax || 0) - (rows[i].drawTax || 0)) * g; g *= 1 + rows[i].ret; }   // tax on TSP / IRA draws and conversions is already out of the balances; only capital-gains tax is counted here
     const firstRmd = rows.find(r => r.rmd > 0.5), peakRmd = Math.max(...rows.map(r => r.rmd));
     out.push({ key: oi + (fill ? 'f' + fill : ''), name, order, fill, rows, tax, costed, end: last.total, tdEnd: last.taxdef, afterTax: last.total - HEIR * last.taxdef - costed,
@@ -60,7 +60,7 @@ export function conversionYears(plan0, who) {
   const out = rows.filter(r => r.year >= first && r.year <= last && r.year >= firstPlanYear()).map(r => {
     const rate = BRACKET_RATES.filter(x => x <= later - 0.03 + 1e-9).pop() || 0, o = ord(r), cap = rate ? capForRate(p, r.year, infl, rate) : 0, now = marginalRate(p, r.year, infl, o), bal = r.taxdef;
     const room = Math.max(0, Math.min(cap - o, bal)), go = rate > 0 && room > 500 && now <= rate;   // a gap of less than 3 points isn't worth the risks (Medicare premiums, tax law changes)
-    const tax = go ? federalTax(p, r.year, infl, o + room) - federalTax(p, r.year, infl, o) : 0;
+    const tax = go ? federalTax(p, r.year, infl, o + room) - federalTax(p, r.year, infl, o) + stateTax(p, r.year, infl, r, r.dTD + room) - stateTax(p, r.year, infl, r, r.dTD) : 0;
     let why;
     if (bal < 500) why = 'No TSP / IRA money left to convert';
     else if (!(later > 0)) why = 'No required withdrawals expected, so there is nothing to get ahead of';

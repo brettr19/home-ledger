@@ -35,3 +35,15 @@ export function capForRate(plan, A, infl, maxRate) {
   return top + std;
 }
 export const BRACKET_RATES = [.10, .12, .22, .24, .32];
+
+// Missouri income tax (flat 4.7% above the standard deduction). Missouri doesn't tax Social Security for people 62 and over, and lets
+// public pensions be subtracted up to the maximum Social Security benefit (less any Social Security subtracted). Withdrawals from a TSP or
+// IRA, conversions to Roth, the FERS supplement and pay are taxed. Set global.stateTaxRate to change the rate (0 for none).
+const MO_PENSION_CAP = 48967;
+export function stateTax(plan, A, infl, r, draws = 0) {
+  const g = plan.global, rate = g.stateTaxRate != null && g.stateTaxRate !== '' ? Number(g.stateTaxRate) : 0.047; if (!(rate > 0)) return 0;
+  const f = inflF(plan, A, infl), B = plan.brett, J = plan.julie, mb = plan.only === 'julie' ? 0 : 1, mj = plan.only === 'brett' ? 0 : 1;
+  const one = (p, pen, ss) => { const penTax = pen * rho(p), ssInc = 0.85 * ss / (1 - (p.ssTax || 0)), cap = Math.max(0, MO_PENSION_CAP * f - ssInc); return Math.max(0, penTax - cap); };
+  const taxable = mb * (one(B, r.bPen || 0, r.bSS || 0) + (r.bSupp || 0) / (1 - (B.suppTax || 0))) + mj * one(J, r.jPen || 0, r.jSS || 0) + (r.salary || 0) * 1.3 + draws - gv(g, 'stdSingle') * f * (plan.only ? 1 : 2);
+  return rate * Math.max(0, taxable);
+}
