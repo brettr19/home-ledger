@@ -21,7 +21,14 @@ export const netPension = p => p.grossPension - (p.fehb || 0) - (p.dentalVision 
 // health, dental and vision premiums grow at their own (faster) rate.
 export const pensionNet = (p, n, g, S) => { n = Math.max(0, n); return ((p.grossPension - (p.taxWh || 0) - (p.lifeIns || 0)) * (1 + S.cola) ** n) - ((p.fehb || 0) + (p.dentalVision || 0)) * (1 + (g.fehbInc || 0)) ** n; };
 export const netSupp = p => (p.suppGross || 0) * (1 - (p.suppTax || 0));
-export const netSS = p => (p.ssGross || 0) * (1 - (p.ssTax || 0));
+// Monthly Social Security if claimed at a given age (statement amounts: ssGross is the amount at 62). ssAge is the age the plan claims at (62 if not set).
+export function benefitAt(p, age) {
+  const fra = p.fra || 67, o = ssOptimizer(p, fra);
+  if (age >= fra) return o.atFra + (o.at70 - o.atFra) * Math.min(1, (age - fra) / Math.max(0.01, 70 - fra));
+  const m = Math.round((fra - age) * 12), red = Math.min(36, m) * (5 / 9) / 100 + Math.max(0, m - 36) * (5 / 12) / 100;
+  return age <= 62 ? p.ssGross : o.atFra * (1 - red);
+}
+export const netSS = p => (p.ssAge > 62 ? benefitAt(p, p.ssAge) : (p.ssGross || 0)) * (1 - (p.ssTax || 0));
 export function startBalances(plan) {
   const b = { cash: 0, taxable: 0, taxdef: 0, roth: 0 };
   for (const a of plan.accounts) if (!plan.only || a.owner === plan.only) { const r = rothPart(a); b[a.type] += (Number(a.balance) || 0) - r; b.roth += r; }   // a Roth slice inside a TSP counts as Roth
@@ -55,8 +62,9 @@ export function project(plan) {
     const aliveFactor = only ? (only === 'brett' ? bAl : jAl) : both ? 1 : one ? sv.factor : 0;
     const penRawB = pensionNet(B, A - bRet.y, g, S) * monthsFrom(A, B.retDate);
     const penRawJ = pensionNet(J, A - jRet.y, g, S) * monthsFrom(A, J.retDate);
-    const ssRawB = netSS(B) * monthsFrom(A, B.ssStart) * (1 + S.infl) ** Math.max(0, A - d(B.ssStart).y);
-    const ssRawJ = netSS(J) * monthsFrom(A, J.ssStart) * (1 + S.infl) ** Math.max(0, A - d(J.ssStart).y);
+    const ssIx = y => g.ssIndexed === false ? Math.max(0, A - y) : Math.max(0, A - g.startYear);   // statement amounts are in today's dollars
+    const ssRawB = netSS(B) * monthsFrom(A, B.ssStart) * (1 + S.infl) ** ssIx(d(B.ssStart).y);
+    const ssRawJ = netSS(J) * monthsFrom(A, J.ssStart) * (1 + S.infl) ** ssIx(d(J.ssStart).y);
     const ss0 = d(B.suppStart), se = d(B.suppEnd);
     const suppMonths = (A < ss0.y || A > se.y) ? 0 : A === ss0.y ? 12 - ss0.m + (ss0.d === 1 ? 1 : 0) : A === se.y ? se.m - 1 : 12;
     const bPen = bAl ? penRawB : jAl ? sv.pct * penRawB : 0;
@@ -69,7 +77,9 @@ export function project(plan) {
     const income = mb * (bPen + bSupp + bSS) + mj * (jPen + jSS) + sal;
     const living = (mb * (B.baseMonthly || 0) + mj * (J.baseMonthly || 0)) * 12 * f * aliveFactor;
     const travel = S.travel * share * f * aliveFactor;
-    const medB = g.partB * 12 * ((bAge >= 65 ? 1 : 0) * bAl * mb + (jAge >= 65 ? 1 : 0) * jAl * mj) * f;
+    const pb = (P, age, al, m) => { if (age < 65 || !al || !m) return 0; const at = P.partBAge === 0 ? 999 : Number(P.partBAge) > 65 ? Number(P.partBAge) : 65;
+      return age >= at ? g.partB * 12 * (1 + 0.1 * Math.floor(at - 65)) : (P.noPartBExtra != null && P.noPartBExtra !== '' ? Number(P.noPartBExtra) : 2000); };   // Part B premium (with any late penalty), or the extra out-of-pocket cost of not having it yet
+    const medB = (pb(B, bAge, bAl, mb) + pb(J, jAge, jAl, mj)) * f;
     const planned = sum((plan.planned || []).filter(x => Number(x.year) === A).map(x => (Number(x.amount) || 0) * share));
     const totalExp = act.expenses != null && act.expenses !== '' ? Number(act.expenses) : living + travel + medB + planned;
     const gap = Math.max(0, totalExp - income), surplus = Math.max(0, income - totalExp);
