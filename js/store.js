@@ -171,15 +171,17 @@ export function putDoc(path, data) {
   f.data = data; f.dirty = true; f.ver = (f.ver || 0) + 1; persist(); schedule();
 }
 // Everyday spending (travel left out) averaged over the most recent full months in the ledger, one-time items excluded.
-const TRAVEL_SHARE = { groceries: .82, dining: .82, food_unsplit: .82, entertainment: .35, travel: 0, transportation: .15 };
+export const TRAVEL_DEFAULTS = { groceries: .82, dining: .82, entertainment: .35, transportation: .15 };
+// how much of each ledger category is counted as trip spending (so it comes out of everyday spending); the travel category is always 100%
+export function travelShares() { const d = getDoc('plan/shared.json'), t = Object.assign({}, TRAVEL_DEFAULTS, d && d.global && d.global.travelShares); return { groceries: t.groceries, dining: t.dining, food_unsplit: t.groceries, entertainment: t.entertainment, travel: 0, transportation: t.transportation }; }
 export function ledgerBase(person, want = 12) {
   const now = new Date(), cy = now.getFullYear(), cm = now.getMonth();   // cm = months completed this year
   for (let y = cy; y >= 2025; y--) {
     if (!hasYear(y, [person])) continue;
-    const T = yearTotals(y, [person], false), last = y === cy ? Math.max(0, cm) : 12, idx = [];
+    const TS = travelShares(), T = yearTotals(y, [person], false), last = y === cy ? Math.max(0, cm) : 12, idx = [];
     for (let i = 0; i < last; i++) if (Object.values(T.x).reduce((s, a) => s + a[i], 0) > 0) idx.push(i);
     const take = idx.slice(-want); if (!take.length) continue;
-    let rec = 0; for (const i of take) for (const [c, a] of Object.entries(T.x)) rec += a[i] * (c in TRAVEL_SHARE ? 1 - TRAVEL_SHARE[c] : 1);
+    let rec = 0; for (const i of take) for (const [c, a] of Object.entries(T.x)) rec += a[i] * (c in TS ? 1 - TS[c] : 1);
     return { year: y, months: take.length, base: rec / take.length };
   }
   return null;

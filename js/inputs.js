@@ -15,7 +15,6 @@ const read = (s, kind) => {
 const F = (label, path, kind, hint, plan) => `<div class="frow"><label for="f-${path}">${label}${hint ? `<small>${hint}</small>` : ''}</label><input id="f-${path}" data-p="${path}" data-k="${kind}" ${kind === 'date' ? 'type="date"' : 'inputmode="decimal"'} value="${esc(show(get(plan, path), kind))}"></div>`;
 const CALC = (label, id) => `<div class="frow"><label>${label}</label><div class="calc" data-calc="${id}"></div></div>`;
 
-const TRAVEL = { groceries: .82, dining: .82, food_unsplit: .82, entertainment: .35, travel: 0, transportation: .15 };
 export function ledgerFor(person) {
   for (let y = +curMonth().slice(0, 4); y >= 2025; y--) {
     if (!S.hasYear(y, [person])) continue;
@@ -23,7 +22,7 @@ export function ledgerFor(person) {
     let idx = []; for (let i = 0; i < last; i++) if (Object.values(T.x).reduce((s, a) => s + a[i], 0) > 0) idx.push(i);
     idx = idx.slice(-6);          // most recent six full months, so old costs (like the house) drop out
     if (!idx.length) continue;
-    let rec = 0, pay = 0; for (const i of idx) { for (const [c, a] of Object.entries(T.x)) rec += a[i] * (c in TRAVEL ? 1 - TRAVEL[c] : 1); pay += (T.i.paycheck || [])[i] || 0; }
+    const TRAVEL = S.travelShares(); let rec = 0, pay = 0; for (const i of idx) { for (const [c, a] of Object.entries(T.x)) rec += a[i] * (c in TRAVEL ? 1 - TRAVEL[c] : 1); pay += (T.i.paycheck || [])[i] || 0; }
     return { year: y, last: idx[idx.length - 1], months: idx.length, base: rec / idx.length, pay: pay / idx.length };
   }
   return null;
@@ -87,6 +86,7 @@ export function renderInputs(host, st) {
     <div class="card"><h3>Assumptions for the whole plan</h3><div class="form">
       <div>${F('Inflation', 'global.inflation', 'pct', '% a year', plan)}${F('Investment growth', 'global.retGrowth', 'pct', '% a year, early on', plan)}${F('Growth once more conservative', 'global.retConserv', 'pct', '% a year', plan)}${F('Switch to conservative at age', 'global.switchAge', 'num', 'When the older of you reaches it', plan)}</div>
       <div>${F('Travel budget', 'global.travelBudget', 'money', 'Per year, today\'s dollars (about ' + money((g.travelBudget || 0) / 12) + ' a month)', plan)}${F('Medicare Part B', 'global.partB', 'money2', 'Per month, per person, from 65', plan)}${F('Health insurance increase', 'global.fehbInc', 'pct', '% a year', plan)}${F('Taxable accounts: yearly income', 'global.taxableYield', 'pct', 'Dividends and interest paid out, % of balance a year. Taxed every year. Blank uses 2%.', plan)}<div class="frow"><label for="f-tb">Brett pays this share of travel<small>Julie pays the rest (percent)</small></label><input id="f-tb" data-p="global.travelBrett" data-k="pct" inputmode="decimal" value="${esc(show(g.travelBrett == null ? 0.5 : g.travelBrett, 'pct'))}"></div><div class="frow"><label>Or split by savings<small>Uses each person's share of total account balances</small></label><button type="button" class="btn" data-fillsplit="1">Fill in from savings</button></div></div></div>
+      <details style="margin-top:10px"><summary>Advanced: how much of each ledger category counts as travel</summary><p class="note">When everyday spending comes from the ledger, this share of each category is treated as trip spending, because the travel budget already covers it. The Travel category itself always counts 100%.</p><div class="form">${[['groceries', 'Groceries'], ['dining', 'Dining out'], ['entertainment', 'Entertainment'], ['transportation', 'Transportation (gas, charging, tolls)']].map(([k, n]) => `<div class="frow"><label for="ts-${k}">${n}<small>percent counted as travel</small></label><input id="ts-${k}" data-ts="${k}" inputmode="decimal" value="${esc(show((g.travelShares || {})[k] ?? S.TRAVEL_DEFAULTS[k], 'pct'))}"></div>`).join('')}</div></details>
       <details style="margin-top:10px"><summary>Advanced: plan years</summary><div class="form" style="margin-top:8px"><div>${F('First year of the plan', 'global.startYear', 'num', 'Move forward each January', plan)}</div><div>${F('Last year of the plan', 'global.endYear', 'num', '', plan)}</div></div></details></div>
     <div class="card"><h3>Brett and Julie, side by side</h3>${peopleTable}</div>
     <div class="card"><h3>Accounts</h3><table class="tbl"><thead><tr><th>Owner</th><th>Account</th><th>Kind</th><th>Balance</th><th>Roth part</th><th>Balance as of</th><th></th></tr></thead><tbody>${accRows}</tbody></table>
@@ -106,6 +106,7 @@ export function renderInputs(host, st) {
     const el = ev.target; if (!el.dataset) return;
     const bad = () => { toast('That doesn\'t look like a number'); };
     if (el.dataset.p) { const v = read(el.value, el.dataset.k); if (v === undefined) return bad(); set(plan, el.dataset.p, el.dataset.k === 'text' ? el.value : v); if (el.dataset.p.endsWith('.status') || el.dataset.p.endsWith('.spendFrom')) { return commit(), st.refresh(); } return commit(); }
+    if (el.dataset.ts) { const v = read(el.value, 'pct'); if (v === undefined || v === null || v < 0 || v > 1) return bad(); g.travelShares = Object.assign({}, S.TRAVEL_DEFAULTS, g.travelShares, { [el.dataset.ts]: v }); return commit(); }
     if (el.dataset.arr) { const v = el.dataset.f === 'owner' || el.dataset.f === 'type' || el.dataset.f === 'who' ? el.value : read(el.value, el.dataset.k || 'text'); if (v === undefined) return bad(); const arr = el.dataset.arr === 'scenarios' ? g.scenarios : plan[el.dataset.arr]; const old = arr[+el.dataset.i].name; arr[+el.dataset.i][el.dataset.f] = v; if (el.dataset.arr === 'scenarios' && el.dataset.f === 'name' && g.scenario === old) g.scenario = v; commit(); if (el.dataset.f === 'type' || (el.dataset.arr === 'scenarios' && el.dataset.f === 'name')) st.refresh(); return; }
     if (el.dataset.chk) { const y = new Date().getFullYear(); g.checklist = g.checklist || {}; g.checklist[y] = g.checklist[y] || {}; if (el.checked) g.checklist[y][el.dataset.chk] = true; else delete g.checklist[y][el.dataset.chk]; commit(); return st.refresh(); }
     if (el.dataset.act) { const v = read(el.value, 'money'); if (v === undefined) return bad(); const a = plan.actuals[el.dataset.act]; if (v === null) delete a[el.dataset.f]; else a[el.dataset.f] = v; return commit(); }
