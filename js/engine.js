@@ -1,4 +1,4 @@
-import { baseOrdinary, bracketCap, federalTax } from './tax.js';
+import { baseOrdinary, capForRate, federalTax } from './tax.js';
 // Retirement planning engine. A direct port of the workbook's RP Projection / SS Optimizer / RP Roth Window tabs.
 // Pure functions: plan object in, numbers out. No DOM, no network.
 export const RMD_TABLE = { 73: 27.4, 74: 26.5, 75: 25.5, 76: 24.6, 77: 23.7, 78: 22.9, 79: 22, 80: 21.1, 81: 20.2, 82: 19.4, 83: 18.5, 84: 17.7, 85: 16.8, 86: 16, 87: 15.2, 88: 14.4, 89: 13.7, 90: 12.9, 91: 12.2, 92: 11.5, 93: 10.8, 94: 10.1, 95: 9.5 };
@@ -14,12 +14,12 @@ export function scenarioOf(plan) {
   const g = plan.global, sc = (g.scenarios || []).find(x => x.name === g.scenario) || { travel: 1, ret: 0, infl: 0 };
   const infl = g.inflation + sc.infl;
   const cola = infl <= 0.02 ? infl : infl <= 0.03 ? 0.02 : infl - 0.01;
-  return { travelMult: sc.travel, retAdj: sc.ret, inflAdj: sc.infl, infl, cola, travel: g.travelBudget * sc.travel };
+  return { travelMult: sc.travel, retAdj: sc.ret, inflAdj: sc.infl, infl, cola, travel: g.travelBudget * sc.travel, early: sc.early || null, earlyFrom: sc.earlyFrom || 0, livingMult: sc.living || 1 };
 }
 export const netPension = p => p.grossPension - (p.fehb || 0) - (p.dentalVision || 0) - (p.taxWh || 0) - (p.lifeIns || 0);
 // Monthly net pension n years after retiring: the pension and its withholding grow with the cost-of-living adjustment,
 // health, dental and vision premiums grow at their own (faster) rate.
-export const pensionNet = (p, n, g, S) => { n = Math.max(0, n); return ((p.grossPension - (p.taxWh || 0) - (p.lifeIns || 0)) * (1 + S.cola) ** n) - ((p.fehb || 0) + (p.dentalVision || 0)) * (1 + (g.fehbInc || 0)) ** n; };
+export const pensionNet = (p, n, g, S, nc) => { n = Math.max(0, n); nc = nc == null ? n : Math.max(0, nc); return ((p.grossPension - (p.taxWh || 0) - (p.lifeIns || 0)) * (1 + S.cola) ** nc) - ((p.fehb || 0) + (p.dentalVision || 0)) * (1 + (g.fehbInc || 0)) ** n; };   // nc = years of cost-of-living raises received
 export const netSupp = p => (p.suppGross || 0) * (1 - (p.suppTax || 0));
 // Monthly Social Security if claimed at a given age (statement amounts: ssGross is the amount at 62). ssAge is the age the plan claims at (62 if not set).
 export function benefitAt(p, age) {
@@ -32,7 +32,7 @@ export const netSS = p => (p.ssAge > 62 ? benefitAt(p, p.ssAge) : (p.ssGross || 
 export function startBalances(plan) {
   const b = { cash: 0, taxable: 0, taxdef: 0, roth: 0 };
   for (const a of plan.accounts) if (!plan.only || a.owner === plan.only) { const r = rothPart(a); b[a.type] += (Number(a.balance) || 0) - r; b.roth += r; }   // a Roth slice inside a TSP counts as Roth
-  for (const k of ['brett', 'julie']) { if (plan.only && plan.only !== k) continue; const p = plan[k]; if (plan.global.leaveCash === true) b.cash += (Number(p.alHours) || 0) * (Number(p.alRate) || 0); }   // leave payouts: counted only if asked for; normally they land in an account you update
+  for (const k of ['brett', 'julie']) { if (plan.only && plan.only !== k) continue; const p = plan[k]; if (plan.global.leaveCash === true || plan.global.workbookMode === true) b.cash += (Number(p.alHours) || 0) * (Number(p.alRate) || 0); }   // leave payouts: counted only if asked for; normally they land in an account you update
   return b;
 }
 
@@ -43,6 +43,8 @@ export function startTD(plan) {
   for (const a of plan.accounts) if (a.type === 'taxdef' && (!plan.only || a.owner === plan.only)) r[a.owner === 'julie' ? 'julie' : 'brett'] += (Number(a.balance) || 0) - rothPart(a);
   return r;
 }
+// Social Security full retirement age from the birth year (66 for 1954, rising two months a year to 67 for 1960 and later)
+export const fraOf = dob => { const y = +String(dob).slice(0, 4); return y >= 1960 ? 67 : y <= 1954 ? 66 : 66 + (y - 1954) * 2 / 12; };
 export const rmdAgeOf = p => Number(p.rmdAge) || 75;     // 73 if born 1951-59, 75 if born 1960 or later
 
 export function project(plan) {
@@ -50,19 +52,21 @@ export function project(plan) {
   const bY = d(B.dob).y, jY = d(J.dob).y, bRet = d(B.retDate), jRet = d(J.retDate);
   const only = plan.only || null, mb = !only || only === 'brett' ? 1 : 0, mj = !only || only === 'julie' ? 1 : 0, share = only ? 0.5 : 1;   // 'only' = one person's own outlook
   const td0 = startTD(plan), rmdAgeB = rmdAgeOf(B), rmdAgeJ = rmdAgeOf(J);
+  const wb = g.workbookMode === true, endY = wb ? g.endYear : only === 'brett' ? bY + B.endAge : only === 'julie' ? jY + J.endAge : Math.max(bY + B.endAge, jY + J.endAge);
   const rows = []; let prev = { cash: bal0.cash, taxable: bal0.taxable, taxdef: bal0.taxdef, roth: bal0.roth, tdB: td0.brett, tdJ: td0.julie };
-  for (let A = g.startYear; A <= g.endYear; A++) {
+  for (let A = g.startYear; A <= endY; A++) {
     const act = (plan.actuals || {})[A] || {};
     const bAge = A - bY, jAge = A - jY, bAl = A <= bY + B.endAge ? 1 : 0, jAl = A <= jY + J.endAge ? 1 : 0;
     const rAge = only === 'brett' ? bAge : only === 'julie' ? jAge : Math.max(bAge, jAge);   // growth switches by the older of you
     if (!bAl && prev.tdB) { prev = Object.assign({}, prev, { tdJ: prev.tdJ + prev.tdB, tdB: 0 }); }   // an account passes to the survivor
     if (!jAl && prev.tdJ) { prev = Object.assign({}, prev, { tdB: prev.tdB + prev.tdJ, tdJ: 0 }); }
-    const ret = (rAge >= g.switchAge ? g.retConserv : g.retGrowth) + S.retAdj;
+    const ret = S.early && A >= S.earlyFrom && A < S.earlyFrom + S.early.length ? S.early[A - S.earlyFrom] : (rAge >= g.switchAge ? g.retConserv : g.retGrowth) + S.retAdj;   // a scenario can force bad returns in specific early years
     const f = (1 + S.infl) ** (A - g.startYear), both = bAl && jAl, one = bAl || jAl;
     const aliveFactor = only ? (only === 'brett' ? bAl : jAl) : both ? 1 : one ? sv.factor : 0;
-    const penRawB = pensionNet(B, A - bRet.y, g, S) * monthsFrom(A, B.retDate);
-    const penRawJ = pensionNet(J, A - jRet.y, g, S) * monthsFrom(A, J.retDate);
-    const ssIx = y => g.ssIndexed === false ? Math.max(0, A - y) : Math.max(0, A - g.startYear);   // statement amounts are in today's dollars
+    const colaN = (Y, ret) => wb ? A - ret.y : A - (Y + 62);   // FERS pensions only get cost-of-living raises from age 62
+    const penRawB = pensionNet(B, A - bRet.y, g, S, colaN(bY, bRet)) * monthsFrom(A, B.retDate);
+    const penRawJ = pensionNet(J, A - jRet.y, g, S, colaN(jY, jRet)) * monthsFrom(A, J.retDate);
+    const ssIx = y => wb ? Math.max(0, A - y) : Math.max(0, A - g.startYear);   // statement amounts are in today's dollars
     const ssRawB = netSS(B) * monthsFrom(A, B.ssStart) * (1 + S.infl) ** ssIx(d(B.ssStart).y);
     const ssRawJ = netSS(J) * monthsFrom(A, J.ssStart) * (1 + S.infl) ** ssIx(d(J.ssStart).y);
     const ss0 = d(B.suppStart), se = d(B.suppEnd);
@@ -75,11 +79,12 @@ export function project(plan) {
     const sal = mb * (B.netSalary || 0) * (A > bRet.y ? 0 : A === bRet.y ? bRet.m : 12) * (1 + (g.salaryRaise || 0)) ** (A - g.startYear)
       + mj * (J.netSalary || 0) * (A > jRet.y ? 0 : A === jRet.y ? jRet.m : 12) * (1 + (g.salaryRaise || 0)) ** (A - g.startYear);
     const income = mb * (bPen + bSupp + bSS) + mj * (jPen + jSS) + sal;
-    const living = (mb * (B.baseMonthly || 0) + mj * (J.baseMonthly || 0)) * 12 * f * aliveFactor;
+    const living = (mb * (B.baseMonthly || 0) + mj * (J.baseMonthly || 0)) * 12 * f * aliveFactor * S.livingMult;
     const travel = S.travel * share * f * aliveFactor;
+    const pgf = wb ? f : (1 + (g.fehbInc || 0)) ** (A - g.startYear);   // Part B premiums have risen faster than prices
     const pb = (P, age, al, m) => { if (age < 65 || !al || !m) return 0; const at = P.partBAge === 0 ? 999 : Number(P.partBAge) > 65 ? Number(P.partBAge) : 65;
-      return age >= at ? g.partB * 12 * (1 + 0.1 * Math.floor(at - 65)) : (P.noPartBExtra != null && P.noPartBExtra !== '' ? Number(P.noPartBExtra) : 2000); };   // Part B premium (with any late penalty), or the extra out-of-pocket cost of not having it yet
-    const medB = (pb(B, bAge, bAl, mb) + pb(J, jAge, jAl, mj)) * f;
+      return age >= at ? g.partB * 12 * (1 + 0.1 * Math.floor(at - 65)) * pgf : (P.noPartBExtra != null && P.noPartBExtra !== '' ? Number(P.noPartBExtra) : 2000) * f; };   // Part B premium (with any late penalty), or the extra out-of-pocket cost of not having it yet
+    const medB = pb(B, bAge, bAl, mb) + pb(J, jAge, jAl, mj);
     const planned = sum((plan.planned || []).filter(x => Number(x.year) === A).map(x => (Number(x.amount) || 0) * share));
     const totalExp = act.expenses != null && act.expenses !== '' ? Number(act.expenses) : living + travel + medB + planned;
     const gap = Math.max(0, totalExp - income), surplus = Math.max(0, income - totalExp);
@@ -88,28 +93,30 @@ export function project(plan) {
     // Where the money comes from. Default order is cash, taxable, TSP/IRA, Roth (or the order you pick); amounts you choose for a
     // specific year are taken first; any shortfall is filled in order; required minimums are always taken from TSP/IRA.
     const avail = { cash: prev.cash * (1 + ret), taxable: prev.taxable * (1 + ret), taxdef: gB + gJ, roth: prev.roth * (1 + ret) };
-    const dcfg = (only && g.draw && g.draw[only]) || {}, ord0 = dcfg.order || g.drawOrder, order = ord0 && ord0.length === 4 ? ord0 : ['cash', 'taxable', 'taxdef', 'roth'], fill = only ? !!dcfg.fill : !!g.fillRothBracket, want = only ? ((plan.drawPlan || {})[only] || {})[A] : null, dr = { cash: 0, taxable: 0, taxdef: 0, roth: 0 };
+    const dcfg = (only && g.draw && g.draw[only]) || {}, ord0 = dcfg.order || g.drawOrder, order = ord0 && ord0.length === 4 ? ord0 : ['cash', 'taxable', 'taxdef', 'roth'], fillRate = only ? (Number(dcfg.fillRate) || (dcfg.fill ? 0.22 : 0)) : (g.fillRothBracket ? 0.22 : 0), want = only ? ((plan.drawPlan || {})[only] || {})[A] : null, dr = { cash: 0, taxable: 0, taxdef: 0, roth: 0 };
     if (want) for (const k of order) dr[k] = Math.min(avail[k], Math.max(0, Number(want[k]) || 0));
     // optional strategy: in the years before required withdrawals begin, draw (convert) from TSP/IRA up to the top of the 22% bracket; the extra goes into Roth
-    const inWin = fill && (only ? (only === 'brett' ? A > bRet.y && A < bY + rmdAgeB : A > jRet.y && A < jY + rmdAgeJ) : A > Math.max(bRet.y, jRet.y) && A < Math.min(bY + rmdAgeB, jY + rmdAgeJ));
-    if (inWin) dr.taxdef = Math.max(dr.taxdef, Math.min(avail.taxdef, Math.max(0, bracketCap(plan, A, S.infl) - baseOrdinary(plan, { bPen, bSupp, bSS, jPen, jSS, salary: sal }))));
+    const inWin = fillRate > 0 && (only ? (only === 'brett' ? A > bRet.y && A < bY + rmdAgeB : A > jRet.y && A < jY + rmdAgeJ) : A > Math.max(bRet.y, jRet.y) && A < Math.min(bY + rmdAgeB, jY + rmdAgeJ));
+    if (inWin) dr.taxdef = Math.max(dr.taxdef, Math.min(avail.taxdef, Math.max(0, capForRate(plan, A, S.infl, fillRate) - baseOrdinary(plan, { bPen, bSupp, bSS, jPen, jSS, salary: sal }))));
     let need = gap - (dr.cash + dr.taxable + dr.taxdef + dr.roth);
     for (const k of order) { if (need <= 0) break; const x = Math.min(avail[k] - dr[k], need); dr[k] += x; need -= x; }
     dr.taxdef = Math.max(dr.taxdef, Math.min(avail.taxdef, rmd));
     const dCash = dr.cash, dTax = dr.taxable, dTD = dr.taxdef, dRoth = dr.roth, redeposit = Math.max(0, dCash + dTax + dTD + dRoth - gap), cOrd = inWin ? baseOrdinary(plan, { bPen, bSupp, bSS, jPen, jSS, salary: sal }) : 0, cTax = inWin && redeposit > 0 ? federalTax(plan, A, S.infl, cOrd + dTD) - federalTax(plan, A, S.infl, cOrd + dTD - redeposit) : 0, toRoth = inWin ? redeposit - cTax : 0;
-    const extra = dTD - rmd, roomB = gB - rmdB, roomJ = gJ - rmdJ, roomT = roomB + roomJ;   // beyond the minimums, draw from both pro rata
-    const tdB = Math.max(0, gB - rmdB - (roomT > 0 ? extra * roomB / roomT : 0)), tdJ = Math.max(0, gJ - rmdJ - (roomT > 0 ? extra * roomJ / roomT : 0));
-    const ov = k => act[k] != null && act[k] !== '' ? Number(act[k]) : null;
     // federal tax on what comes out of TSP / IRA (the part not already paid out of a conversion), paid from taxable, then cash, then Roth
-    const bOrd = g.taxDraws === false ? 0 : baseOrdinary(plan, { bPen, bSupp, bSS, jPen, jSS, salary: sal }), oTax = g.taxDraws === false ? 0 : Math.max(0, federalTax(plan, A, S.infl, bOrd + dTD - (inWin ? redeposit : 0)) - federalTax(plan, A, S.infl, bOrd));
+    const bOrd = wb || g.taxDraws === false ? 0 : baseOrdinary(plan, { bPen, bSupp, bSS, jPen, jSS, salary: sal }), oTax = wb || g.taxDraws === false ? 0 : Math.max(0, federalTax(plan, A, S.infl, bOrd + dTD - (inWin ? redeposit : 0), 0.4 * dTax) - federalTax(plan, A, S.infl, bOrd));   // includes tax on the growth part of taxable-account sales
     const c0 = prev.cash * (1 + ret) - dCash, t0 = prev.taxable * (1 + ret) - dTax + surplus + (inWin ? 0 : redeposit), r0 = prev.roth * (1 + ret) - dRoth + toRoth;
     const pT = Math.min(oTax, Math.max(0, t0)), pC = Math.min(oTax - pT, Math.max(0, c0)), pR = Math.min(oTax - pT - pC, Math.max(0, r0)), taxLeft = oTax - pT - pC - pR;
+    const tg = 1 - 0.24, taxX = taxLeft > 0 ? Math.min(Math.max(0, avail.taxdef - dTD), taxLeft / tg) : 0, unpaid = Math.max(0, taxLeft - taxX * tg);   // if cash, taxable and Roth are used up, the tax is paid out of TSP / IRA (grossed up)
+
+    const extra = dTD + taxX - rmd, roomB = gB - rmdB, roomJ = gJ - rmdJ, roomT = roomB + roomJ;   // beyond the minimums, draw from both pro rata
+    const tdB = Math.max(0, gB - rmdB - (roomT > 0 ? extra * roomB / roomT : 0)), tdJ = Math.max(0, gJ - rmdJ - (roomT > 0 ? extra * roomJ / roomT : 0));
+    const ov = k => act[k] != null && act[k] !== '' ? Number(act[k]) : null;
     const cash = ov('cash') ?? (c0 - pC);
     const taxable = ov('taxable') ?? (t0 - pT);
     const taxdefOv = ov('taxdef'), taxdef = taxdefOv ?? (tdB + tdJ), sc = taxdefOv != null && tdB + tdJ > 0 ? taxdefOv / (tdB + tdJ) : 1;
     const roth = ov('roth') ?? (r0 - pR);
     rows.push({ year: A, bAge, jAge, ret, rmdB, rmdJ, tdB: tdB * sc, tdJ: tdJ * sc, rmdAgeB, rmdAgeJ, conv: toRoth, convTax: cTax, drawTax: oTax, bPen, bSupp, bSS, jPen, jSS, salary: sal, income, living, travel, medB, planned, totalExp, gap, surplus, rmd,
-      dCash, dTax, dTD, dRoth, cash, taxable, taxdef, roth, total: cash + taxable + taxdef + roth, unfunded: Math.max(0, gap - dCash - dTax - dTD - dRoth) + taxLeft, bAlive: bAl, jAlive: jAl });
+      dCash, dTax, dTD: dTD + taxX, dRoth, cash, taxable, taxdef, roth, total: cash + taxable + taxdef + roth, unfunded: Math.max(0, gap - dCash - dTax - dTD - dRoth) + unpaid, bAlive: bAl, jAlive: jAl });
     prev = { cash, taxable, taxdef, roth, tdB: tdB * sc, tdJ: tdJ * sc };
   }
   return rows;

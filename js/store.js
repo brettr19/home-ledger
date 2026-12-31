@@ -1,4 +1,5 @@
 // Local data + GitHub sync. Each person writes only their own monthly files, so two people never overwrite each other.
+import { fraOf } from './engine.js';
 import * as GH from './gh.js';
 
 const K = { cfg: 'hl.cfg', files: 'hl.files', meta: 'hl.meta' };
@@ -173,8 +174,10 @@ export function getPlan() {
   const cl = o => (o == null ? o : JSON.parse(JSON.stringify(o)));     // a copy, so edits are compared against what's saved
   const sh = getDoc('plan/shared.json'), b = getDoc('plan/brett.json'), j = getDoc('plan/julie.json');
   if (!sh || !b || !j) return null;
-  return cl({ v: 1, global: sh.global, survivor: sh.survivor, planned: sh.planned || [], actuals: sh.actuals || {}, drawPlan: sh.drawPlan || {},
+  const plan = cl({ v: 1, global: sh.global, survivor: sh.survivor, planned: sh.planned || [], actuals: sh.actuals || {}, drawPlan: sh.drawPlan || {},
     brett: b.info, julie: j.info, accounts: [].concat(b.accounts || [], j.accounts || []), withdrawals: [].concat(b.withdrawals || [], j.withdrawals || []) });
+  for (const k of ['brett', 'julie']) if (plan[k].dob) plan[k].fra = fraOf(plan[k].dob);   // set by the birth year, not typed
+  return plan;
 }
 export function savePlan(plan) {         // split the assembled plan back into its three files
   const sh = { v: 1, kind: 'shared', global: plan.global, survivor: plan.survivor, planned: plan.planned, actuals: plan.actuals, drawPlan: plan.drawPlan || {} };

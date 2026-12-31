@@ -16,7 +16,7 @@ const F = (label, path, kind, hint, plan) => `<div class="frow"><label for="f-${
 const CALC = (label, id) => `<div class="frow"><label>${label}</label><div class="calc" data-calc="${id}"></div></div>`;
 
 const TRAVEL = { groceries: .82, dining: .82, food_unsplit: .82, entertainment: .35, travel: 0, transportation: .15 };
-function ledgerFor(person) {
+export function ledgerFor(person) {
   for (let y = +curMonth().slice(0, 4); y >= 2025; y--) {
     if (!S.hasYear(y, [person])) continue;
     const T = S.yearTotals(y, [person], false), last = y === +curMonth().slice(0, 4) ? Math.max(1, +curMonth().slice(5) - 1) : 12;
@@ -61,7 +61,7 @@ export function renderInputs(host, st) {
     ['calc', 'Net supplement per month', 'supp', 'b'],
     ['sec', 'Social Security (monthly)'],
     ['Amount if claimed at 62', 'From the SSA statement', 'ssGross', 'money2', 'bj'], ['Amount at full retirement age', 'From the SSA statement', 'ssFra', 'money2', 'bj'], ['Amount at 70', 'From the SSA statement', 'ss70', 'money2', 'bj'],
-    ['Full retirement age', 'Years, e.g. 66.83', 'fra', 'num', 'bj'], ['Starts', 'The plan starts it on this date', 'ssStart', 'date', 'bj'], ['Tax rate', '% guess for tax on benefits', 'ssTax', 'pct', 'bj'],
+    ['Starts', 'The plan starts it on this date', 'ssStart', 'date', 'bj'], ['Tax rate', '% guess for tax on benefits', 'ssTax', 'pct', 'bj'],
     ['calc', 'Net Social Security per month', 'ss', 'bj'],
     ['sec', 'Everyday life'],
     ['Everyday spending per month', 'Without travel', 'baseMonthly', 'money2', 'bj'], ['ledger'],

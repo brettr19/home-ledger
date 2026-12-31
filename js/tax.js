@@ -27,3 +27,11 @@ export function marginalRate(plan, A, infl, ordinary) {
   const s = gv(plan.global, 'top22Single') / 105700 * inflF(plan, A, infl), ti = Math.max(0, ordinary - gv(plan.global, 'stdSingle') * inflF(plan, A, infl));
   for (const [hi, rate] of BR) if (ti < hi * s) return rate; return .37;
 }
+
+// gross income at the top of the highest bracket whose rate is no more than maxRate (standard deduction included)
+export function capForRate(plan, A, infl, maxRate) {
+  const s = gv(plan.global, 'top22Single') / 105700 * inflF(plan, A, infl), std = gv(plan.global, 'stdSingle') * inflF(plan, A, infl);
+  let top = 0; for (const [hi, rate] of BR) { if (rate <= maxRate + 1e-9 && isFinite(hi)) top = hi * s; }
+  return top + std;
+}
+export const BRACKET_RATES = [.10, .12, .22, .24, .32];
