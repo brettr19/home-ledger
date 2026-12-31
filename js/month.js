@@ -27,7 +27,7 @@ export function renderMonth(root, st, act) {
     <label>Category<select id="q-c"></select></label>
     <label>Paid with<select id="q-p">${PAY.map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join('')}</select></label>
     <label>Note<input id="q-n" placeholder="Optional"></label>
-    <div style="display:flex;gap:10px;align-items:center"><label class="chk"><input id="q-o" type="checkbox"><span>One-time</span></label><button class="btn pri" type="submit">Add</button></div>
+    <div style="display:flex;gap:10px;align-items:center"><label class="chk"><input id="q-o" type="checkbox"><span>One-time</span></label><label class="chk"><input id="q-tr" type="checkbox"><span>Traveling</span></label><button class="btn pri" type="submit">Add</button></div>
     <div id="q-err" class="err" style="grid-column:1/-1;min-height:0"></div></form>`;
   if (H.any) h += `<p class="note">${esc(monthLabel(st.ym))} was imported from your old spreadsheet, so it shows by category only. Individual purchases start in 2027.${H.one ? ' One-time items (' + money(H.one) + ' net) are left out; the Year screen can include them.' : ''}</p>`;
   h += `<div class="grid g21"><div>
@@ -58,7 +58,7 @@ export function renderMonth(root, st, act) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { err.textContent = 'Pick a date.'; return; }
     if (!cc.value) { err.textContent = 'Choose a category.'; cc.focus(); return; }
     const rec = { id: S.newId(), d: date, a, t: tt.value, c: cc.value, pay: pp.value }, tag = gg.value.trim(), note = $('#q-n').value.trim();
-    if (tag) rec.tag = tag; if (note) rec.n = note; if ($('#q-o').checked) rec.o = 1;
+    if (tag) rec.tag = tag; if (note) rec.n = note; if ($('#q-o').checked) rec.o = 1; if ($('#q-tr').checked) rec.tr = 1;
     S.putTx(me, rec); st.ym = date.slice(0, 7); st.cat = null; toast('Added to ' + monthLabel(st.ym)); st.keepDate = date; act('refresh'); setTimeout(() => { const n = document.querySelector('#q-a'); if (n) n.focus(); }, 20);
   });
   if (st.keepDate && st.keepDate.slice(0, 7) === st.ym) $('#q-d').value = st.keepDate;

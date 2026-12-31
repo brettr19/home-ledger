@@ -29,6 +29,7 @@ export function openEntry(tx, opts = {}) {
     <label class="f">Category<select id="e-c"></select></label>
     <label class="f">Note<textarea id="e-n" rows="2" placeholder="What was this for? (optional)">${esc(t0.n)}</textarea></label>
     <label class="chk"><input id="e-o" type="checkbox"${t0.o ? ' checked' : ''}><span><b>One-time</b><br><span class="note">Big, unusual items (house sale, car payoff). Left out of normal totals unless you include them.</span></span></label>
+    <label class="chk"><input id="e-tr" type="checkbox"${t0.tr ? ' checked' : ''}><span><b>Bought while traveling</b><br><span class="note">Food, gas, parking and so on from a trip. Later this can set how much of each category counts as travel.</span></span></label>
     <div id="e-err" class="err" role="alert"></div>
     <div class="btns">
       <button type="submit" class="btn pri" data-go="close">Save</button>
@@ -66,7 +67,7 @@ export function openEntry(tx, opts = {}) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { $err.textContent = 'Pick a date.'; return; }
     if (!cat) { $err.textContent = 'Choose a category.'; $c.focus(); return; }
     const rec = { id: t0.id, d: date, a, t: type, c: cat, pay: $p.value };
-    const tag = $g.value.trim(), note = $('#e-n', d).value.trim(); if (tag) rec.tag = tag; if (note) rec.n = note; if ($('#e-o', d).checked) rec.o = 1;
+    const tag = $g.value.trim(), note = $('#e-n', d).value.trim(); if (tag) rec.tag = tag; if (note) rec.n = note; if ($('#e-o', d).checked) rec.o = 1; if ($('#e-tr', d).checked) rec.tr = 1;
     S.putTx(me, rec, oldMonth);
     opts.onDone && opts.onDone(date.slice(0, 7));
     if (go === 'again' && !edit) {

@@ -16,6 +16,27 @@ const read = (s, kind) => {
 const F = (label, path, kind, hint, plan) => `<div class="frow"><label for="f-${path}">${label}${hint ? `<small>${hint}</small>` : ''}</label><input id="f-${path}" data-p="${path}" data-k="${kind}" ${kind === 'date' ? 'type="date"' : 'inputmode="decimal"'} value="${esc(show(get(plan, path), kind))}"></div>`;
 const CALC = (label, id) => `<div class="frow"><label>${label}</label><div class="calc" data-calc="${id}"></div></div>`;
 
+// Every card and every section of the side-by-side table can be folded away; what is open is remembered for the visit
+const OPEN = (() => { try { return JSON.parse(sessionStorage.getItem('hl-open') || '{}'); } catch (e) { return {}; } })();
+const keepOpen = () => { try { sessionStorage.setItem('hl-open', JSON.stringify(OPEN)); } catch (e) { /* fine without it */ } };
+function collapsible(root) {
+  for (const card of root.querySelectorAll('.card:not(#live)')) {
+    const h = card.querySelector(':scope > h3'); if (!h) continue;
+    const key = 'c:' + h.textContent.replace(/\d+ to do|all done/, '').trim(), d = document.createElement('details'), sm = document.createElement('summary');
+    d.dataset.key = key; d.className = 'fold'; d.open = OPEN[key] !== false; sm.appendChild(h); d.appendChild(sm); while (card.firstChild) d.appendChild(card.firstChild);
+    card.appendChild(d);
+    d.addEventListener('toggle', () => { OPEN[key] = d.open; keepOpen(); });
+  }
+  for (const tbl of root.querySelectorAll('table.pt')) {
+    let rows = [], cur = null;
+    for (const tr of tbl.querySelectorAll('tbody > tr')) { if (tr.classList.contains('g')) { cur = { head: tr, rows: [], key: 's:' + tr.textContent.trim() }; rows.push(cur); } else if (cur) cur.rows.push(tr); }
+    for (const sec of rows) {
+      const apply = () => { const open = OPEN[sec.key] !== false; sec.head.classList.toggle('shut', !open); for (const r of sec.rows) r.hidden = !open; };
+      sec.head.addEventListener('click', () => { OPEN[sec.key] = OPEN[sec.key] === false; keepOpen(); apply(); }); apply();
+    }
+  }
+}
+
 export function ledgerFor(person) {
   for (let y = +curMonth().slice(0, 4); y >= 2025; y--) {
     if (!S.hasYear(y, [person])) continue;
@@ -100,6 +121,7 @@ export function renderInputs(host, st) {
     <div class="card"><h3>One-time costs you're planning</h3>${plRows ? `<table class="tbl"><thead><tr><th>First year</th><th>Amount, today's dollars</th><th>What for</th><th>Whose</th><th>Repeats every (years)</th><th></th></tr></thead><tbody>${plRows}</tbody></table><p class="note">Amounts are in today's prices, and the plan raises them for inflation. "Both" splits the cost in each of your own plans. Leave "repeats" empty for a one-time cost, or enter 10 for something like a car every ten years.</p>` : '<p class="note">None yet. Examples: a new car every ten years, home improvements such as finishing the basement, a family trip, help for the kids.</p>'}<div class="btns" style="margin-top:8px"><button type="button" class="btn" data-add="planned">+ Add a cost</button></div></div>
   </div>
   <aside style="position:sticky;top:12px;align-self:start"><div class="card" id="live"></div></aside></div>`;
+  collapsible(root);
   const live = () => {
     const rows = project(plan), sm = summary(plan, rows), sc = scenarioOf(plan);
     const one = k => { const p = Object.assign({}, plan, { only: k, actuals: {} }), r = project(p), s = summary(p, r); return `<div class="kpi" style="border:0;padding:0;box-shadow:none;margin-bottom:6px"><small>${plan[k].name} · in ${s.endYear}</small><b class="${s.outcome.startsWith('Runs') ? 'exp' : ''}">${money(s.ending)}</b></div><p class="${s.outcome.startsWith('Runs') ? 'bad' : 'good'}" style="margin:0 0 12px">${esc(s.outcome)}</p>`; };
