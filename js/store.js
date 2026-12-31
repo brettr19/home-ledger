@@ -174,17 +174,20 @@ export function putDoc(path, data) {
 export const TRAVEL_DEFAULTS = { food: .3, entertainment: .3, transportation: .5 };
 // how much of each ledger category is counted as trip spending (so it comes out of everyday spending); the travel category is always 100%
 export function travelShares() { const d = getDoc('plan/shared.json'), t = Object.assign({}, TRAVEL_DEFAULTS, d && d.global && d.global.travelShares); return { groceries: t.food, dining: t.food, food_unsplit: t.food, entertainment: t.entertainment, travel: 0, transportation: t.transportation }; }
-export function ledgerBase(person, want = 12) {
+export function ledgerBase(person, want = 12, opt = {}) {
   const now = new Date(), cy = now.getFullYear(), cm = now.getMonth();   // cm = months completed this year
-  for (let y = cy; y >= 2025; y--) {
+  const doc = getDoc('plan/' + person + '.json'), from = opt.ignoreFrom ? '' : ((doc && doc.info && doc.info.ledgerFrom) || '2027-01');
+  const mons = [];   // every full month with spending, oldest first, one-time items left out
+  for (let y = 2025; y <= cy; y++) {
     if (!hasYear(y, [person])) continue;
-    const TS = travelShares(), T = yearTotals(y, [person], false), last = y === cy ? Math.max(0, cm) : 12, idx = [];
-    for (let i = 0; i < last; i++) if (Object.values(T.x).reduce((s, a) => s + a[i], 0) > 0) idx.push(i);
-    const take = idx.slice(-want); if (!take.length) continue;
-    let rec = 0; for (const i of take) for (const [c, a] of Object.entries(T.x)) rec += a[i] * (c in TS ? 1 - TS[c] : 1);
-    return { year: y, months: take.length, base: rec / take.length };
+    const T = yearTotals(y, [person], false), last = y === cy ? Math.max(0, cm) : 12;
+    for (let i = 0; i < last; i++) { const ym = y + '-' + String(i + 1).padStart(2, '0'); if (ym < from) continue; const c = {}; let sum = 0; for (const [k, a] of Object.entries(T.x)) { c[k] = a[i]; sum += a[i]; } if (sum > 0) mons.push({ ym, c }); }
   }
-  return null;
+  const take = mons.slice(-want); if (!take.length) return null;
+  const TS = travelShares(), cats = {}; let rec = 0;
+  for (const m of take) for (const [k, a] of Object.entries(m.c)) { cats[k] = (cats[k] || 0) + a / take.length; rec += a * (k in TS ? 1 - TS[k] : 1) / take.length; }
+  const rows = Object.entries(cats).filter(([, a]) => Math.abs(a) > 0.5).map(([k, a]) => ({ cat: k, avg: a, travel: a * (TS[k] || 0), keep: a * (1 - (TS[k] || 0)) })).sort((a, b) => b.avg - a.avg);
+  return { year: +take[take.length - 1].ym.slice(0, 4), months: take.length, base: rec, from: take[0].ym, to: take[take.length - 1].ym, rows, raw: Object.values(cats).reduce((n, a) => n + a, 0) };
 }
 export function getPlan() {
   const cl = o => (o == null ? o : JSON.parse(JSON.stringify(o)));     // a copy, so edits are compared against what's saved
@@ -193,7 +196,7 @@ export function getPlan() {
   const plan = cl({ v: 1, global: Object.assign({}, sh.global, { scenario: 'Base' }), survivor: sh.survivor, planned: sh.planned || [], actuals: sh.actuals || {}, drawPlan: sh.drawPlan || {},
     brett: b.info, julie: j.info, accounts: [].concat(b.accounts || [], j.accounts || []), withdrawals: [].concat(b.withdrawals || [], j.withdrawals || []) });
   for (const k of ['brett', 'julie']) { if (plan[k].dob) plan[k].fra = fraOf(plan[k].dob);   // set by the birth year, not typed
-    if (plan[k].spendFrom === 'ledger') { const L = ledgerBase(k, 12); if (L && L.months >= 6) plan[k].baseLive = L.base; } }
+    if (plan[k].spendFrom === 'ledger') { const L = ledgerBase(k, 12); if (L && L.months >= (plan[k].ledgerMin || 12)) plan[k].baseLive = L.base; } }
   return plan;
 }
 export function savePlan(plan) {         // split the assembled plan back into its three files
