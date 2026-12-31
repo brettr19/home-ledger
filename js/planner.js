@@ -38,6 +38,7 @@ export function renderDashboard(root, st, act) {
     <div class="kpi"><small>Lowest balance on the way</small><b>${money(sm.min)}</b><span>The tightest point of the plan</span></div>
     <div class="kpi"><small>Outcome</small><b class="${worst ? 'exp' : 'inc'}" style="font-size:19px;line-height:1.5">${esc(sm.outcome)}</b><span>Inflation ${(sc.infl * 100).toFixed(1)}% · returns ${((rows[0].ret) * 100).toFixed(1)}%</span></div>
   </div>
+  ${(() => { const Y = new Date().getFullYear(), left = 9 - Object.keys(((plan0.global.checklist || {})[Y]) || {}).length; return new Date().getMonth() < 2 && left > 0 ? `<p class="note" style="margin:0 0 10px"><b>It's a new year.</b> ${left} item${left > 1 ? 's' : ''} left on the yearly checklist in <b>Plan inputs</b>.</p>` : ''; })()}
   <div id="dc"></div><div id="sc"></div>
   <div class="grid g21">
     <div>

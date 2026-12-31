@@ -29,6 +29,16 @@ function ledgerFor(person) {
   return null;
 }
 
+const CHECK = [
+  ['bal', 'Update every account balance', 'Use your January statements, then update the "Balance as of" date.', ''],
+  ['ss', 'Social Security and pension raise (COLA)', 'Announced each October. Update the Social Security and pension amounts, and the inflation assumption if it has moved.', 'https://www.ssa.gov/cola/'],
+  ['cpi', 'Inflation', 'Compare the latest 12-month change in the Consumer Price Index with the Inflation assumption.', 'https://www.bls.gov/cpi/'],
+  ['fehb', 'Health insurance premiums', 'Enter the new-year FEHB, dental and vision premiums from your annuity statement.', 'https://www.opm.gov/healthcare-insurance/'],
+  ['partb', 'Medicare Part B premium', 'The new monthly amount is announced each fall.', 'https://www.medicare.gov/basics/costs/medicare-costs'],
+  ['tax', 'Tax brackets and standard deduction', 'Update them on the Roth window screen.', 'https://www.irs.gov/newsroom/'],
+  ['year', 'Move the plan\'s first year forward', 'Under "Advanced: plan years" in the assumptions.', ''],
+  ['costs', 'One-time costs and travel budget', 'Add what you know is coming, remove what has passed.', ''],
+  ['rmd', 'Required withdrawals', 'If either of you is old enough, take this year\'s required amount. See the Withdrawals screen.', '']];
 export function renderInputs(host, st) {
   let root = document.createElement('div'); host.replaceChildren(root);   // fresh node, so listeners never stack up
   const plan = S.getPlan(); if (!plan) { root.innerHTML = noPlan(); return; }
@@ -71,7 +81,10 @@ export function renderInputs(host, st) {
   const acYears = Object.keys(plan.actuals || {}).sort();
   const acRows = acYears.map(y => `<tr><td>${y}</td>${['cash', 'taxable', 'taxdef', 'roth', 'expenses'].map(f => `<td><input data-act="${y}" data-f="${f}" data-k="money" inputmode="decimal" value="${esc(show(plan.actuals[y][f], 'money'))}" style="width:110px"></td>`).join('')}<td><button type="button" class="btn" data-ledgersp="${y}">Use ledger spending</button></td><td><button type="button" class="btn dng" data-delact="${y}" aria-label="Remove">×</button></td></tr>`).join('');
   const scRows = g.scenarios.map((s, i) => `<tr><td><input data-arr="scenarios" data-i="${i}" data-f="name" data-k="text" value="${esc(s.name)}" style="width:100%;text-align:left"></td><td><input data-arr="scenarios" data-i="${i}" data-f="travel" data-k="num" value="${s.travel}" style="width:70px"></td><td><input data-arr="scenarios" data-i="${i}" data-f="ret" data-k="pct" value="${show(s.ret, 'pct')}" style="width:70px"></td><td><input data-arr="scenarios" data-i="${i}" data-f="infl" data-k="pct" value="${show(s.infl, 'pct')}" style="width:70px"></td></tr>`).join('');
+  const CY = new Date().getFullYear(), done = ((g.checklist || {})[CY]) || {}, left = CHECK.filter(c => !done[c[0]]).length;
+  const checklist = `<div class="card"><h3>Yearly checklist for ${CY} <span class="badge">${left ? left + ' to do' : 'all done'}</span></h3><details${left && new Date().getMonth() < 2 ? ' open' : ''}><summary>Once a year, bring these up to date</summary><table class="tbl" style="margin-top:8px"><tbody>${CHECK.map(([id, t, d, u]) => `<tr><td style="width:30px"><input type="checkbox" data-chk="${id}"${done[id] ? ' checked' : ''}></td><td style="text-align:left;white-space:normal"><b>${t}</b><small style="display:block">${d}${u ? ` <a href="${u}" target="_blank" rel="noopener">Look it up</a>` : ''}</small></td></tr>`).join('')}</tbody></table></details></div>`;
   root.innerHTML = `<div class="grid g21"><div>
+    ${checklist}
     <div class="card"><h3>Assumptions for the whole plan</h3><div class="form">
       <div>${F('Inflation', 'global.inflation', 'pct', '% a year', plan)}${F('Investment growth', 'global.retGrowth', 'pct', '% a year, early on', plan)}${F('Growth once more conservative', 'global.retConserv', 'pct', '% a year', plan)}${F('Switch to conservative at age', 'global.switchAge', 'num', 'When the older of you reaches it', plan)}</div>
       <div>${F('Travel budget', 'global.travelBudget', 'money', 'Per year, today\'s dollars (about ' + money((g.travelBudget || 0) / 12) + ' a month)', plan)}${F('Medicare Part B', 'global.partB', 'money2', 'Per month, per person, from 65', plan)}${F('Health insurance increase', 'global.fehbInc', 'pct', '% a year', plan)}</div></div>
@@ -80,15 +93,13 @@ export function renderInputs(host, st) {
     <div class="card"><h3>Accounts</h3><table class="tbl"><thead><tr><th>Owner</th><th>Account</th><th>Kind</th><th>Balance</th><th>Roth part</th><th>Balance as of</th><th></th></tr></thead><tbody>${accRows}</tbody></table>
       <p class="note"><b>Roth part</b> is for a TSP or IRA that has a Roth slice inside it: enter that slice's balance and the plan treats it as Roth (no required withdrawals, no tax on withdrawals). <b>Cash</b> = checking and savings. <b>Taxable</b> = investment accounts and annuities. <b>Tax-deferred</b> = TSP and traditional IRAs. <b>Roth</b> = Roth IRA.</p><div class="btns"><button type="button" class="btn" data-add="accounts">+ Add account</button></div></div>
     <div class="card"><h3>One-time costs you're planning</h3>${plRows ? `<table class="tbl"><thead><tr><th>Year</th><th>Amount</th><th>What for</th><th></th></tr></thead><tbody>${plRows}</tbody></table>` : '<p class="note">None yet. Examples: a new car, a roof, a family trip.</p>'}<div class="btns" style="margin-top:8px"><button type="button" class="btn" data-add="planned">+ Add a cost</button></div></div>
-    <div class="card"><h3>Year-end check-in</h3><p class="note">Your ledger tracks money coming in and going out, not what your accounts are worth. Each January, enter the real year-end balances here (from your statements) and the plan will start from those instead of its own estimate. Spending can come straight from the ledger.</p>${acRows ? `<table class="tbl"><thead><tr><th>Year</th><th>Cash</th><th>Taxable</th><th>TSP / IRA</th><th>Roth</th><th>Spending</th><th></th><th></th></tr></thead><tbody>${acRows}</tbody></table>` : ''}<div class="btns" style="margin-top:8px"><button type="button" class="btn" data-add="actuals">+ Add a year</button></div></div>
     <div class="card"><h3>What-if scenarios</h3><table class="tbl"><thead><tr><th>Name</th><th>Travel ×</th><th>Returns +/−</th><th>Inflation +/−</th></tr></thead><tbody>${scRows}</tbody></table><p class="note">Travel × multiplies the travel budget. Returns and inflation are added to the assumptions above (percent points).</p></div>
-    <div class="card"><h3>If one of you passes away</h3><div class="form"><div>${F('Pension the survivor keeps', 'survivor.pct', 'pct', '% of the other pension', plan)}</div><div>${F('Spending factor', 'survivor.factor', 'num', '1 = same as now, .75 = 75%', plan)}</div></div></div>
   </div>
   <aside style="position:sticky;top:12px;align-self:start"><div class="card" id="live"></div></aside></div>`;
   const live = () => {
     const rows = project(plan), sm = summary(plan, rows), sc = scenarioOf(plan);
-    root.querySelector('#live').innerHTML = `<h3>What this does</h3><div class="kpi" style="border:0;padding:0;box-shadow:none"><small>${esc(g.scenario)} · in ${sm.endYear}</small><b class="${sm.outcome.startsWith('Runs') ? 'exp' : ''}">${money(sm.ending)}</b></div>
-      <p class="${sm.outcome.startsWith('Runs') ? 'bad' : 'good'}">${esc(sm.outcome)}</p><table class="tbl"><tbody><tr><td>Starting savings</td><td>${money(sm.start)}</td></tr><tr><td>Lowest point</td><td>${money(sm.min)}</td></tr><tr><td>Inflation / pension COLA</td><td>${(sc.infl * 100).toFixed(1)}% / ${(sc.cola * 100).toFixed(1)}%</td></tr></tbody></table><p class="note">Changes save automatically and sync to both of you.</p>`;
+    const one = k => { const p = Object.assign({}, plan, { only: k, actuals: {} }), r = project(p), s = summary(p, r); return `<div class="kpi" style="border:0;padding:0;box-shadow:none;margin-bottom:6px"><small>${plan[k].name} · in ${s.endYear}</small><b class="${s.outcome.startsWith('Runs') ? 'exp' : ''}">${money(s.ending)}</b></div><p class="${s.outcome.startsWith('Runs') ? 'bad' : 'good'}" style="margin:0 0 12px">${esc(s.outcome)}</p>`; };
+    root.querySelector('#live').innerHTML = `<h3>Where this leaves you</h3><p class="note" style="margin-top:0">Each of your plans, updated as you type (${esc(g.scenario)} scenario).</p>${one('brett')}${one('julie')}<p class="note">Inflation ${(sc.infl * 100).toFixed(1)}%, pension raise ${(sc.cola * 100).toFixed(1)}%. Changes save automatically and sync to both of you.</p>`;
     for (const [id, f] of [['brett.pen', () => netPension(plan.brett)], ['julie.pen', () => netPension(plan.julie)], ['brett.supp', () => netSupp(plan.brett)], ['brett.ss', () => netSS(plan.brett)], ['julie.ss', () => netSS(plan.julie)]]) { const e = root.querySelector(`[data-calc="${id}"]`); if (e) e.textContent = money(f(), 2); }
   };
   live();
@@ -98,17 +109,15 @@ export function renderInputs(host, st) {
     const bad = () => { toast('That doesn\'t look like a number'); };
     if (el.dataset.p) { const v = read(el.value, el.dataset.k); if (v === undefined) return bad(); set(plan, el.dataset.p, el.dataset.k === 'text' ? el.value : v); if (el.dataset.p.endsWith('.status')) { return commit(), st.refresh(); } return commit(); }
     if (el.dataset.arr) { const v = el.dataset.f === 'owner' || el.dataset.f === 'type' ? el.value : read(el.value, el.dataset.k || 'text'); if (v === undefined) return bad(); const arr = el.dataset.arr === 'scenarios' ? g.scenarios : plan[el.dataset.arr]; const old = arr[+el.dataset.i].name; arr[+el.dataset.i][el.dataset.f] = v; if (el.dataset.arr === 'scenarios' && el.dataset.f === 'name' && g.scenario === old) g.scenario = v; commit(); if (el.dataset.f === 'type' || (el.dataset.arr === 'scenarios' && el.dataset.f === 'name')) st.refresh(); return; }
+    if (el.dataset.chk) { const y = new Date().getFullYear(); g.checklist = g.checklist || {}; g.checklist[y] = g.checklist[y] || {}; if (el.checked) g.checklist[y][el.dataset.chk] = true; else delete g.checklist[y][el.dataset.chk]; commit(); return st.refresh(); }
     if (el.dataset.act) { const v = read(el.value, 'money'); if (v === undefined) return bad(); const a = plan.actuals[el.dataset.act]; if (v === null) delete a[el.dataset.f]; else a[el.dataset.f] = v; return commit(); }
   });
   root.addEventListener('click', ev => {
     const b = ev.target.closest('button'); if (!b) return;
     if (b.dataset.use) { const k = b.dataset.use; plan[k].baseMonthly = +b.dataset.b; if (+b.dataset.n) plan[k].netSalary = +b.dataset.n; commit(); return st.refresh(); }
     if (b.dataset.del) { plan[b.dataset.del].splice(+b.dataset.i, 1); commit(); return st.refresh(); }
-    if (b.dataset.ledgersp) { const y = +b.dataset.ledgersp, T = S.yearTotals(y, S.PEOPLE.map(p => p[0]), true), tot = Object.values(T.x).reduce((s, a) => s + a.reduce((q, v) => q + v, 0), 0); if (!(tot > 0)) return toast('No ledger spending for ' + y + ' yet'); plan.actuals[y].expenses = Math.round(tot * 100) / 100; commit(); return st.refresh(); }
-    if (b.dataset.delact) { delete plan.actuals[b.dataset.delact]; commit(); return st.refresh(); }
     if (b.dataset.add === 'accounts') plan.accounts.push({ id: 'a' + Date.now().toString(36), owner: S.getCfg().person, name: 'New account', type: 'cash', balance: 0, asOf: new Date().toISOString().slice(0, 10) });
     else if (b.dataset.add === 'planned') (plan.planned = plan.planned || []).push({ year: g.startYear + 1, amount: 0, label: '' });
-    else if (b.dataset.add === 'actuals') { plan.actuals = plan.actuals || {}; let y = g.startYear; while (plan.actuals[y]) y++; plan.actuals[y] = {}; }
     else return;
     commit(); st.refresh();
   });
