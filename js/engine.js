@@ -80,7 +80,8 @@ export function project(plan) {
       + mj * (J.netSalary || 0) * (A > jRet.y ? 0 : A === jRet.y ? jRet.m : 12) * (1 + (g.salaryRaise || 0)) ** (A - g.startYear);
     const income = mb * (bPen + bSupp + bSS) + mj * (jPen + jSS) + sal;
     const living = (mb * (B.baseLive ?? (B.baseMonthly || 0)) + mj * (J.baseLive ?? (J.baseMonthly || 0))) * 12 * f * aliveFactor * S.livingMult;
-    const travel = S.travel * share * f * aliveFactor;
+    const bShare = Math.min(1, Math.max(0, g.travelBrett == null ? 0.5 : +g.travelBrett)), tShare = only ? (only === 'brett' ? bShare : 1 - bShare) : 1;   // who pays for the shared travel
+    const travel = S.travel * tShare * f * aliveFactor;
     const pgf = wb ? f : (1 + (g.fehbInc || 0)) ** (A - g.startYear);   // Part B premiums have risen faster than prices
     const pb = (P, age, al, m) => { if (age < 65 || !al || !m) return 0; const at = P.partBAge === 0 ? 999 : Number(P.partBAge) > 65 ? Number(P.partBAge) : 65;
       return age >= at ? g.partB * 12 * (1 + 0.1 * Math.floor(at - 65)) * pgf : (P.noPartBExtra != null && P.noPartBExtra !== '' ? Number(P.noPartBExtra) : 2000) * f; };   // Part B premium (with any late penalty), or the extra out-of-pocket cost of not having it yet

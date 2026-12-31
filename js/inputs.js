@@ -86,7 +86,7 @@ export function renderInputs(host, st) {
     ${checklist}
     <div class="card"><h3>Assumptions for the whole plan</h3><div class="form">
       <div>${F('Inflation', 'global.inflation', 'pct', '% a year', plan)}${F('Investment growth', 'global.retGrowth', 'pct', '% a year, early on', plan)}${F('Growth once more conservative', 'global.retConserv', 'pct', '% a year', plan)}${F('Switch to conservative at age', 'global.switchAge', 'num', 'When the older of you reaches it', plan)}</div>
-      <div>${F('Travel budget', 'global.travelBudget', 'money', 'Per year, today\'s dollars (about ' + money((g.travelBudget || 0) / 12) + ' a month)', plan)}${F('Medicare Part B', 'global.partB', 'money2', 'Per month, per person, from 65', plan)}${F('Health insurance increase', 'global.fehbInc', 'pct', '% a year', plan)}</div></div>
+      <div>${F('Travel budget', 'global.travelBudget', 'money', 'Per year, today\'s dollars (about ' + money((g.travelBudget || 0) / 12) + ' a month)', plan)}${F('Medicare Part B', 'global.partB', 'money2', 'Per month, per person, from 65', plan)}${F('Health insurance increase', 'global.fehbInc', 'pct', '% a year', plan)}<div class="frow"><label for="f-tb">Brett pays this share of travel<small>Julie pays the rest (percent)</small></label><input id="f-tb" data-p="global.travelBrett" data-k="pct" inputmode="decimal" value="${esc(show(g.travelBrett == null ? 0.5 : g.travelBrett, 'pct'))}"></div><div class="frow"><label>Or split by savings<small>Uses each person's share of total account balances</small></label><button type="button" class="btn" data-fillsplit="1">Fill in from savings</button></div></div></div>
       <details style="margin-top:10px"><summary>Advanced: plan years</summary><div class="form" style="margin-top:8px"><div>${F('First year of the plan', 'global.startYear', 'num', 'Move forward each January', plan)}</div><div>${F('Last year of the plan', 'global.endYear', 'num', '', plan)}</div></div></details></div>
     <div class="card"><h3>Brett and Julie, side by side</h3>${peopleTable}</div>
     <div class="card"><h3>Accounts</h3><table class="tbl"><thead><tr><th>Owner</th><th>Account</th><th>Kind</th><th>Balance</th><th>Roth part</th><th>Balance as of</th><th></th></tr></thead><tbody>${accRows}</tbody></table>
@@ -112,6 +112,7 @@ export function renderInputs(host, st) {
   });
   root.addEventListener('click', ev => {
     const b = ev.target.closest('button'); if (!b) return;
+    if (b.dataset.fillsplit) { const t = o => plan.accounts.filter(x => x.owner === o).reduce((n, x) => n + (Number(x.balance) || 0), 0), bt = t('brett'), jt = t('julie'); if (bt + jt <= 0) return toast('Enter account balances first'); g.travelBrett = Math.round(bt / (bt + jt) * 1000) / 1000; commit(); toast('Brett ' + Math.round(g.travelBrett * 100) + '% / Julie ' + Math.round((1 - g.travelBrett) * 100) + '%'); return st.refresh(); }
     if (b.dataset.use) { const k = b.dataset.use; plan[k].baseMonthly = +b.dataset.b; if (+b.dataset.n) plan[k].netSalary = +b.dataset.n; commit(); return st.refresh(); }
     if (b.dataset.del) { plan[b.dataset.del].splice(+b.dataset.i, 1); commit(); return st.refresh(); }
     if (b.dataset.add === 'accounts') plan.accounts.push({ id: 'a' + Date.now().toString(36), owner: S.getCfg().person, name: 'New account', type: 'cash', balance: 0, asOf: new Date().toISOString().slice(0, 10) });
