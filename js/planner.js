@@ -108,9 +108,9 @@ export function renderProjection(root, st) {
   const plan0 = S.getPlan(); if (!plan0) { root.innerHTML = noPlan(); return; }
   const plan = viewPlan(plan0, st.who), rows = project(plan), c = st.cols;
   const m = v => Math.abs(v) < 0.5 ? '<span class="mute">·</span>' : money(v);
-  const cols = [['Year', r => r.year, 'y'], ['Brett', r => r.bAge, 'a'], ['Julie', r => r.jAge, 'a']];
+  const jl = st.who === 'julie', cols = [['Year', r => r.year, 'y'], ['Age', r => jl ? r.jAge : r.bAge, 'a']];
   const add = (grp, arr) => { if (c[grp]) cols.push(...arr.map(x => x.concat(grp))); };
-  add('inc', [['Brett pension', r => m(r.bPen)], ['Supplement', r => m(r.bSupp)], ['Brett SS', r => m(r.bSS)], ['Julie pension', r => m(r.jPen)], ['Julie SS', r => m(r.jSS)], ['Pay', r => m(r.salary)]]);
+  add('inc', jl ? [['Pension', r => m(r.jPen)], ['Social Security', r => m(r.jSS)], ['Pay', r => m(r.salary)]] : [['Pension', r => m(r.bPen)], ['Supplement', r => m(r.bSupp)], ['Social Security', r => m(r.bSS)], ['Pay', r => m(r.salary)]]);
   cols.push(['Income', r => m(r.income), 's']);
   add('exp', [['Living', r => m(r.living)], ['Travel', r => m(r.travel)], ['Medicare B', r => m(r.medB)], ['Planned', r => m(r.planned)]]);
   cols.push(['Spending', r => m(r.totalExp), 's'], ['Short by', r => m(r.gap), 's'], ['RMD', r => m(r.rmd)]);

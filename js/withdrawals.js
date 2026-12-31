@@ -18,12 +18,12 @@ export function renderWithdrawals(host, st, act) {
   let root = document.createElement('div'); host.replaceChildren(root);
   const plan = viewPlan(plan0, st.who), rows = project(plan), yr = st.wyear || Math.max(plan.global.startYear, new Date().getFullYear() + (new Date().getMonth() > 10 ? 1 : 0));
   const row = rows.find(r => r.year === yr) || rows[0], log = plan.withdrawals || [];
-  const ppl = ['brett', 'julie'];
+  const who = st.who === 'julie' ? 'julie' : 'brett', ppl = [who];
   const ages = [['Penalty-free withdrawals from TSP / IRA (age 59½)', 59.5, null], ['Earliest Social Security (62)', 62, null], ['Medicare (65)', 65, null], ['Full retirement age (Social Security)', null, 'fra'], ['Latest useful Social Security start (70)', 70, null], ['Required withdrawals begin', null, 'rmd']];
   const ageTbl = `<table class="tbl"><thead><tr><th>Milestone</th>${ppl.map(k => `<th>${esc(nm(plan, k))}</th>`).join('')}</tr></thead><tbody>${ages.map(([lab, yrs, kind]) => `<tr><td>${lab}</td>${ppl.map(k => { const y = kind === 'fra' ? plan[k].fra : kind === 'rmd' ? rmdAgeOf(plan[k]) : yrs, a = atAge(plan[k].dob, y); return `<td><b>${a.label}</b> <span class="mute">· age ${(+y).toFixed(2).replace(/\.?0+$/, '')} · ${when(a)}</span></td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
   const taken = (k, y) => log.filter(w => w.owner === k && w.date.slice(0, 4) === String(y) && w.type === 'taxdef').reduce((s, w) => s + w.amount, 0);
   const age = (k, y) => y - dparts(plan[k].dob)[0];
-  const rmdCard = `<div class="grid g2">${ppl.map(k => {
+  const rmdCard = `<div>${ppl.map(k => {
     const a = age(k, yr), start = rmdAgeOf(plan[k]), req = k === 'brett' ? row.rmdB : row.rmdJ, got = taken(k, yr);
     if (a < start) { const first = dparts(plan[k].dob)[0] + start; return `<div class="card"><h3>${esc(nm(plan, k))}, ${yr}</h3><p>No required withdrawal yet. They begin in <b>${first}</b>, the year ${esc(nm(plan, k))} turns ${start}.</p><p class="note">Until then, any TSP or IRA withdrawal is by choice.</p></div>`; }
     const left = Math.max(0, req - got);
@@ -31,10 +31,10 @@ export function renderWithdrawals(host, st, act) {
       <p class="note">Take it by <b>Dec 31, ${yr}</b> (your very first one can wait until April 1 of the next year). Exact amount = your Dec 31, ${yr - 1} tax-deferred balance ÷ ${(RMD_TABLE[Math.min(Math.max(a, 73), 95)] || 9.5)}.</p>
       <div class="frow"><label>Your actual Dec 31, ${yr - 1} balance<small>From your year-end statements, all tax-deferred accounts</small></label><input data-calc-bal="${k}" inputmode="decimal" placeholder="optional"></div><div class="calc" data-exact="${k}" data-div="${RMD_TABLE[Math.min(Math.max(a, 73), 95)] || 9.5}"></div></div>`;
   }).join('')}</div>`;
-  const sched = rows.filter(r => r.year >= plan.global.startYear).map(r => `<tr class="${r.year === yr ? 'hl' : ''}"><td>${r.year}</td><td>${r.bAge} / ${r.jAge}</td><td>${money(r.gap)}</td><td>${r.rmd > 0.5 ? money(r.rmd) : '–'}</td><td>${r.dCash > .5 ? money(r.dCash) : '–'}</td><td>${r.dTax > .5 ? money(r.dTax) : '–'}</td><td class="sum">${r.dTD > .5 ? money(r.dTD) : '–'}</td><td>${r.dRoth > .5 ? money(r.dRoth) : '–'}</td></tr>`).join('');
+  const sched = rows.filter(r => r.year >= plan.global.startYear).map(r => `<tr class="${r.year === yr ? 'hl' : ''}"><td>${r.year}</td><td>${who === 'julie' ? r.jAge : r.bAge}</td><td>${money(r.gap)}</td><td>${r.rmd > 0.5 ? money(r.rmd) : '–'}</td><td>${r.dCash > .5 ? money(r.dCash) : '–'}</td><td>${r.dTax > .5 ? money(r.dTax) : '–'}</td><td class="sum">${r.dTD > .5 ? money(r.dTD) : '–'}</td><td>${r.dRoth > .5 ? money(r.dRoth) : '–'}</td></tr>`).join('');
   const accts = k => plan.accounts.filter(a => a.owner === k);
   const me = S.getCfg().person;
-  const logRows = [...log].sort((a, b) => b.date.localeCompare(a.date)).map(w => `<tr><td>${w.date}</td><td style="text-align:left">${esc(nm(plan, w.owner))}</td><td style="text-align:left">${esc(w.acct)} <span class="badge">${esc((ACCOUNT_TYPES.find(t => t[1] === w.type) || ['', w.type])[0])}</span></td><td style="text-align:left;white-space:normal">${esc(w.note || '')}</td><td class="sum">${money(w.amount, 2)}</td><td><button class="btn dng" type="button" data-wdel="${esc(w.id)}" aria-label="Delete">×</button></td></tr>`).join('');
+  const logRows = [...log].filter(w => w.owner === who).sort((a, b) => b.date.localeCompare(a.date)).map(w => `<tr><td>${w.date}</td><td style="text-align:left">${esc(nm(plan, w.owner))}</td><td style="text-align:left">${esc(w.acct)} <span class="badge">${esc((ACCOUNT_TYPES.find(t => t[1] === w.type) || ['', w.type])[0])}</span></td><td style="text-align:left;white-space:normal">${esc(w.note || '')}</td><td class="sum">${money(w.amount, 2)}</td><td><button class="btn dng" type="button" data-wdel="${esc(w.id)}" aria-label="Delete">×</button></td></tr>`).join('');
   root.innerHTML = `
   <div class="nav"><button data-w="-1" aria-label="Earlier year">‹</button><h3>${yr}</h3><button data-w="1" aria-label="Later year">›</button></div>
   ${rmdCard}
