@@ -19,6 +19,7 @@ export function scenarioOf(plan) {
 export const netPension = p => p.grossPension - (p.fehb || 0) - (p.dentalVision || 0) - (p.taxWh || 0) - (p.lifeIns || 0);
 // Monthly net pension n years after retiring: the pension and its withholding grow with the cost-of-living adjustment,
 // health, dental and vision premiums grow at their own (faster) rate.
+const IRMAA = [[109000, 81.2], [137000, 202.9], [171000, 324.6], [205000, 446.3], [500000, 487]];   // 2026 single filer: income over this adds this much a month to Part B
 export const pensionNet = (p, n, g, S, nc) => { n = Math.max(0, n); nc = nc == null ? n : Math.max(0, nc); return ((p.grossPension - (p.taxWh || 0) - (p.lifeIns || 0)) * (1 + S.cola) ** nc) - ((p.fehb || 0) + (p.dentalVision || 0)) * (1 + (g.fehbInc || 0)) ** n; };   // nc = years of cost-of-living raises received
 export const netSupp = p => (p.suppGross || 0) * (1 - (p.suppTax || 0));
 // Monthly Social Security if claimed at a given age (statement amounts: ssGross is the amount at 62). ssAge is the age the plan claims at (62 if not set).
@@ -83,8 +84,11 @@ export function project(plan) {
     const bShare = Math.min(1, Math.max(0, g.travelBrett == null ? 0.5 : +g.travelBrett)), tShare = only ? (only === 'brett' ? bShare : 1 - bShare) : 1;   // who pays for the shared travel
     const travel = S.travel * tShare * f * aliveFactor;
     const pgf = wb ? f : (1 + (g.fehbInc || 0)) ** (A - g.startYear);   // Part B premiums have risen faster than prices
+    // Medicare's income-related surcharge (IRMAA): based on income two years back; 2026 single-filer tiers, surcharge per month over the standard premium
+    const irmBase = (() => { if (wb || !only) return 0; const r0 = rows.find(x => x.year === A - 2) || rows[0]; if (!r0 || !(r0.magi > 0)) return 0; const ix = (1 + S.infl) ** (A - 2026); let sur = 0; for (const [lim, add] of IRMAA) if (r0.magi > lim * ix) sur = add; return sur * 12 * pgf; })();
+    let irmPaid = 0;
     const pb = (P, age, al, m) => { if (age < 65 || !al || !m) return 0; const at = P.partBAge === 0 ? 999 : Number(P.partBAge) > 65 ? Number(P.partBAge) : 65;
-      return age >= at ? g.partB * 12 * (1 + 0.1 * Math.floor(at - 65)) * pgf : (P.noPartBExtra != null && P.noPartBExtra !== '' ? Number(P.noPartBExtra) : 2000) * f; };   // Part B premium (with any late penalty), or the extra out-of-pocket cost of not having it yet
+      return age >= at ? (irmPaid += irmBase, g.partB * 12 * (1 + 0.1 * Math.floor(at - 65)) * pgf + irmBase) : (P.noPartBExtra != null && P.noPartBExtra !== '' ? Number(P.noPartBExtra) : 2000) * f; };   // Part B premium (with any late penalty), or the extra out-of-pocket cost of not having it yet
     const medB = pb(B, bAge, bAl, mb) + pb(J, jAge, jAl, mj);
     const planned = sum((plan.planned || []).map(x => {
       const y0 = Number(x.year), ev = Number(x.every) > 0 ? A >= y0 && (A - y0) % Number(x.every) === 0 : A === y0; if (!ev) return 0;
@@ -120,7 +124,7 @@ export function project(plan) {
     const taxable = ov('taxable') ?? (t0 - pT);
     const taxdefOv = ov('taxdef'), taxdef = taxdefOv ?? (tdB + tdJ), sc = taxdefOv != null && tdB + tdJ > 0 ? taxdefOv / (tdB + tdJ) : 1;
     const roth = ov('roth') ?? (r0 - pR);
-    rows.push({ year: A, bAge, jAge, ret, rmdB, rmdJ, tdB: tdB * sc, tdJ: tdJ * sc, rmdAgeB, rmdAgeJ, conv: toRoth, convTax: cTax, drawTax: oTax, bPen, bSupp, bSS, jPen, jSS, salary: sal, income, living, travel, medB, planned, totalExp, gap, surplus, rmd,
+    rows.push({ magi: wb ? 0 : bOrd + dTD + 0.4 * dTax + yInc, irmaa: irmPaid, year: A, bAge, jAge, ret, rmdB, rmdJ, tdB: tdB * sc, tdJ: tdJ * sc, rmdAgeB, rmdAgeJ, conv: toRoth, convTax: cTax, drawTax: oTax, bPen, bSupp, bSS, jPen, jSS, salary: sal, income, living, travel, medB, planned, totalExp, gap, surplus, rmd,
       dCash, dTax, dTD: dTD + taxX, dRoth, cash, taxable, taxdef, roth, total: cash + taxable + taxdef + roth, unfunded: Math.max(0, gap - dCash - dTax - dTD - dRoth) + unpaid, bAlive: bAl, jAlive: jAl });
     prev = { cash, taxable, taxdef, roth, tdB: tdB * sc, tdJ: tdJ * sc };
   }
