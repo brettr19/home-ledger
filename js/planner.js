@@ -31,6 +31,8 @@ export function stressTests(plan0, who) {
     ['Stock market falls 20% then 10% in the first two years', p => { p.global.scenarios.push({ name: 'ST', travel: 1, ret: 0, infl: 0, early: [-0.2, -0.1], earlyFrom: y0 }); }],
     ['Returns 2 points lower every year, inflation 1.5 points higher', p => { p.global.scenarios.push({ name: 'ST', travel: 1, ret: -0.02, infl: 0.015 }); }],
     ['Spending 20% higher than planned', p => { p.global.scenarios.push({ name: 'ST', travel: 1.2, ret: 0, infl: 0, living: 1.2 }); }],
+    ['Travel 40% higher than planned', p => { p.global.scenarios.push({ name: 'ST', travel: 1.4, ret: 0, infl: 0 }); }],
+    ['Travel 40% lower than planned', p => { p.global.scenarios.push({ name: 'ST', travel: 0.6, ret: 0, infl: 0 }); }],
     ['Lives to 100', p => { p[who].endAge = 100; }],
     ['All of those at once (crash, lower returns, higher spending, lives to 100)', p => { p.global.scenarios.push({ name: 'ST', travel: 1.2, ret: -0.02, infl: 0.015, living: 1.2, early: [-0.2, -0.1], earlyFrom: y0 }); p[who].endAge = 100; }]];
   return cases.map(([name, mod]) => {
@@ -65,14 +67,13 @@ export function renderDashboard(root, st, act) {
   const who = st.who, plan = viewPlan(plan0, who), nm = who === 'julie' ? 'Julie' : 'Brett';
   const rows = project(plan), sm = summary(plan, rows), sc = scenarioOf(plan), snap = ledgerSnapshot([who]);
   const worst = sm.outcome.startsWith('Runs short');
-  const scn = plan.global.scenarios.map(s => { const r = project(withScenario(plan, s.name)), q = summary(plan, r); return { name: s.name, end: q.ending, min: q.min, out: q.outcome, cur: s.name === plan.global.scenario }; });
   const shown = rows.filter(r => r.year >= firstPlanYear()), yrs = shown.map(r => r.year);
   root.innerHTML = `
   <p class="note" style="margin:0 0 10px"><b>${nm}'s plan on its own:</b> ${nm}'s accounts, pension${who === 'brett' ? ', supplement' : ''} and Social Security, everyday spending and Medicare, and half of the travel and one-time costs.</p>
   ${[plan0.brett, plan0.julie].some(x => x.status !== 'final') ? `<p class="note" style="margin:0 0 10px">Still estimates: ${[plan0.brett, plan0.julie].filter(x => x.status !== 'final').map(x => esc(x.name)).join(' and ')}'s retirement numbers. Mark them Final in Plan inputs once confirmed.</p>` : ''}
   <div class="grid g4" style="margin-bottom:14px">
     <div class="kpi"><small>${nm}: savings &amp; investments today</small><b>${money(sm.start)}</b><span>All of the accounts</span></div>
-    <div class="kpi"><small>In ${sm.endYear}</small><b class="${worst ? 'exp' : ''}">${money(sm.ending)}</b><span>${esc(plan.global.scenario)} scenario</span></div>
+    <div class="kpi"><small>In ${sm.endYear}</small><b class="${worst ? 'exp' : ''}">${money(sm.ending)}</b><span>base plan</span></div>
     <div class="kpi"><small>Lowest balance on the way</small><b>${money(sm.min)}</b><span>The tightest point of the plan</span></div>
     <div class="kpi"><small>Outcome</small><b class="${worst ? 'exp' : 'inc'}" style="font-size:19px;line-height:1.5">${esc(sm.outcome)}</b><span>Inflation ${(sc.infl * 100).toFixed(1)}% · returns ${((rows[0].ret) * 100).toFixed(1)}%</span></div>
   </div>
@@ -83,9 +84,6 @@ export function renderDashboard(root, st, act) {
       <div class="card"><h3>Where the money is, year by year</h3>${stacked(yrs, [['Cash', 'cash'], ['Taxable', 'taxable'], ['Tax-deferred (TSP / IRA)', 'taxdef'], ['Roth', 'roth']].map(([n, k]) => ({ name: n, color: COL[k], vals: shown.map(r => r[k]) })))}</div>
     </div>
     <div>
-      <div class="card"><h3>What-if scenarios</h3><table class="tbl"><thead><tr><th>Scenario</th><th>In ${sm.endYear}</th><th>Lowest</th></tr></thead><tbody>
-        ${scn.map(s => `<tr class="${s.cur ? 'hl' : ''}"><td>${esc(s.name)}</td><td class="${s.out.startsWith('Runs') ? 'bad' : ''}">${money(s.end)}</td><td>${money(s.min)}</td></tr>`).join('')}</tbody></table>
-        <p class="note">Change the scenario in the top-right corner.</p></div>
       <div class="card"><h3>Your ledger, average month</h3>${snap ? `<table class="tbl"><tbody><tr><td>Income</td><td class="inc">${money(snap.inc)}</td></tr><tr><td>Spending</td><td class="exp">${money(snap.exp)}</td></tr><tr class="tot"><td>Left over</td><td class="${snap.inc - snap.exp >= 0 ? 'inc' : 'exp'}">${money(snap.inc - snap.exp)}</td></tr></tbody></table><p class="note">${snap.months} months of ${snap.year}, one-time items left out.</p>` : '<p class="note">No ledger months yet.</p>'}</div>
       <div class="card"><h3>Over the whole plan (${rows[0].year}–${sm.endYear})</h3><table class="tbl"><tbody>
         <tr><td>Guaranteed income</td><td>${money(sm.guaranteed)}</td></tr><tr><td>Spending</td><td>${money(sm.expenses)}</td></tr><tr><td>Taken from savings</td><td>${money(sm.draws)}</td></tr><tr><td>Required withdrawals (RMD)</td><td>${money(sm.rmds)}</td></tr></tbody></table></div>

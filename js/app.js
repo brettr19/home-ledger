@@ -33,9 +33,6 @@ function render() {
   if (PERSON_TABS.includes(st.tab) && st.who === 'household') st.who = S.getCfg().person === 'julie' ? 'julie' : 'brett';   // retirement plans are separate; Household is for the ledger only
   $('#who').hidden = !LEDGER_TABS.concat(PERSON_TABS).includes(st.tab);
   $('#who').innerHTML = [...S.PEOPLE, ...(PERSON_TABS.includes(st.tab) ? [] : [['household', 'Household']])].map(([id, n]) => `<button type="button" data-who="${id}" class="${st.who === id ? 'on' : ''}">${esc(n)}</button>`).join('');
-  const plan = S.getPlan(), sw = $('#scwrap');
-  sw.hidden = !(plan && ['dashboard', 'projection', 'ss', 'roth'].includes(st.tab));
-  if (plan) $('#scn').innerHTML = plan.global.scenarios.map(s => `<option${s.name === plan.global.scenario ? ' selected' : ''}>${esc(s.name)}</option>`).join('');
   let banner = '';
   if (!S.isSetup() && st.tab !== 'settings') banner = '<div class="warnbox">Not connected to GitHub yet. Everything is saved only on this computer. Open <b>Settings</b> to connect.</div>';
   const root = document.createElement('div'); view.replaceChildren(root);
@@ -81,7 +78,6 @@ document.addEventListener('click', ev => {
   }
   render();
 });
-$('#scn').addEventListener('change', () => { const p = S.getPlan(); if (!p) return; p.global.scenario = $('#scn').value; S.savePlan(p); render(); });
 $('#sheet').addEventListener('click', ev => { if (ev.target === ev.currentTarget) ev.currentTarget.close(); });
 let busy = false;
 S.onStatus(() => chip());
