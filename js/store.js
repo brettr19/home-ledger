@@ -173,11 +173,11 @@ export function getPlan() {
   const cl = o => (o == null ? o : JSON.parse(JSON.stringify(o)));     // a copy, so edits are compared against what's saved
   const sh = getDoc('plan/shared.json'), b = getDoc('plan/brett.json'), j = getDoc('plan/julie.json');
   if (!sh || !b || !j) return null;
-  return cl({ v: 1, global: sh.global, survivor: sh.survivor, planned: sh.planned || [], actuals: sh.actuals || {},
+  return cl({ v: 1, global: sh.global, survivor: sh.survivor, planned: sh.planned || [], actuals: sh.actuals || {}, drawPlan: sh.drawPlan || {},
     brett: b.info, julie: j.info, accounts: [].concat(b.accounts || [], j.accounts || []), withdrawals: [].concat(b.withdrawals || [], j.withdrawals || []) });
 }
 export function savePlan(plan) {         // split the assembled plan back into its three files
-  const sh = { v: 1, kind: 'shared', global: plan.global, survivor: plan.survivor, planned: plan.planned, actuals: plan.actuals };
+  const sh = { v: 1, kind: 'shared', global: plan.global, survivor: plan.survivor, planned: plan.planned, actuals: plan.actuals, drawPlan: plan.drawPlan || {} };
   const b = { v: 1, kind: 'person', person: 'brett', info: plan.brett, accounts: plan.accounts.filter(a => a.owner === 'brett'), withdrawals: (plan.withdrawals || []).filter(w => w.owner === 'brett') };
   const j = { v: 1, kind: 'person', person: 'julie', info: plan.julie, accounts: plan.accounts.filter(a => a.owner === 'julie'), withdrawals: (plan.withdrawals || []).filter(w => w.owner === 'julie') };
   const same = (path, d) => JSON.stringify(Object.assign({}, getDoc(path), { updated: 0 })) === JSON.stringify(Object.assign({}, d, { updated: 0 }));

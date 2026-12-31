@@ -6,6 +6,7 @@ import { renderSettings } from './settings.js';
 import { renderDashboard, renderProjection, renderSS, renderRoth } from './planner.js';
 import { renderInputs } from './inputs.js';
 import { renderWithdrawals } from './withdrawals.js';
+import { renderIncomeChart } from './incomechart.js';
 import { openEntry } from './entry.js';
 import { esc, curMonth, shiftMonth, toast, $, MON, monthLabel } from './ui.js';
 import { catName } from './cats.js';
@@ -15,7 +16,7 @@ const st = { tab: 'month', who: 'household', ym: curMonth(), cat: null, q: '', y
 if (!cfg0.person) cfg0.person = 'brett';
 let lastYear = null;
 const NAV = [['Ledger', null], ['Month', 'month', 'Every entry, one month at a time'], ['Year', 'year', 'Category totals by month'], ['By payee', 'payee', 'Where the money goes, store by store and bill by bill'],
-  ['Plan', null], ['Dashboard', 'dashboard', 'Where you stand and where the plan is headed'], ['Plan inputs', 'inputs', 'The numbers behind the plan'], ['Year by year', 'projection', 'Income, spending and balances for every year'], ['Withdrawals', 'withdrawals', 'When to take money out, required minimums and a log of what you took'], ['Social Security', 'ss', 'When to start claiming'], ['Roth window', 'roth', 'Room to convert at a lower tax rate'],
+  ['Plan', null], ['Dashboard', 'dashboard', 'Where you stand and where the plan is headed'], ['Income chart', 'income', 'Each year: what comes in, and where the rest has to come from'], ['Plan inputs', 'inputs', 'The numbers behind the plan'], ['Year by year', 'projection', 'Income, spending and balances for every year'], ['Withdrawals', 'withdrawals', 'When to take money out, required minimums and a log of what you took'], ['Social Security', 'ss', 'When to start claiming'], ['Roth window', 'roth', 'Room to convert at a lower tax rate'],
   ['Settings', null], ['Settings', 'settings', 'Who is using this computer and the GitHub connection']];
 const PLAN_TABS = ['dashboard', 'projection', 'ss', 'roth', 'inputs'], LEDGER_TABS = ['month', 'year', 'payee'];
 
@@ -29,7 +30,7 @@ function render() {
   $('#nav').innerHTML = NAV.map(n => n[1] ? `<button type="button" data-tab="${n[1]}" class="${st.tab === n[1] ? 'on' : ''}">${esc(n[0])}</button>` : (n[0] === 'Settings' ? '<div class="grp">&nbsp;</div>' : `<div class="grp">${esc(n[0])}</div>`)).join('');
   const cur = NAV.find(n => n[1] === st.tab);
   $('#title').textContent = st.tab === 'month' ? 'Month' : cur ? cur[0] : ''; $('#sub').textContent = cur ? cur[2] : '';
-  $('#who').hidden = !LEDGER_TABS.concat(['dashboard', 'projection']).includes(st.tab);
+  $('#who').hidden = !LEDGER_TABS.concat(['dashboard', 'projection', 'income']).includes(st.tab);
   $('#who').innerHTML = [['household', 'Household'], ...S.PEOPLE].map(([id, n]) => `<button type="button" data-who="${id}" class="${st.who === id ? 'on' : ''}">${esc(n)}</button>`).join('');
   const plan = S.getPlan(), sw = $('#scwrap');
   sw.hidden = !(plan && ['dashboard', 'projection', 'ss', 'roth'].includes(st.tab));
@@ -40,6 +41,7 @@ function render() {
   if (st.tab === 'dashboard') renderDashboard(root, st);
   else if (st.tab === 'inputs') renderInputs(root, st);
   else if (st.tab === 'projection') renderProjection(root, st);
+  else if (st.tab === 'income') renderIncomeChart(root, st, act);
   else if (st.tab === 'withdrawals') renderWithdrawals(root, st, act);
   else if (st.tab === 'ss') renderSS(root);
   else if (st.tab === 'roth') renderRoth(root);

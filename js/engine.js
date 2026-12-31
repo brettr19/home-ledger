@@ -23,15 +23,16 @@ export const netSupp = p => (p.suppGross || 0) * (1 - (p.suppTax || 0));
 export const netSS = p => (p.ssGross || 0) * (1 - (p.ssTax || 0));
 export function startBalances(plan) {
   const b = { cash: 0, taxable: 0, taxdef: 0, roth: 0 };
-  for (const a of plan.accounts) if (!plan.only || a.owner === plan.only) b[a.type] += Number(a.balance) || 0;
+  for (const a of plan.accounts) if (!plan.only || a.owner === plan.only) { const r = rothPart(a); b[a.type] += (Number(a.balance) || 0) - r; b.roth += r; }   // a Roth slice inside a TSP counts as Roth
   for (const k of ['brett', 'julie']) { if (plan.only && plan.only !== k) continue; const p = plan[k]; b.cash += (Number(p.alHours) || 0) * (Number(p.alRate) || 0); }
   return b;
 }
 
 // tax-deferred (TSP / traditional IRA) balance by owner, because each person's required minimum depends on their own age
+const rothPart = a => (a.type === 'taxdef' ? Math.min(Number(a.balance) || 0, Math.max(0, Number(a.rothPart) || 0)) : 0);
 export function startTD(plan) {
   const r = { brett: 0, julie: 0 };
-  for (const a of plan.accounts) if (a.type === 'taxdef' && (!plan.only || a.owner === plan.only)) r[a.owner === 'julie' ? 'julie' : 'brett'] += Number(a.balance) || 0;
+  for (const a of plan.accounts) if (a.type === 'taxdef' && (!plan.only || a.owner === plan.only)) r[a.owner === 'julie' ? 'julie' : 'brett'] += (Number(a.balance) || 0) - rothPart(a);
   return r;
 }
 export const rmdAgeOf = p => Number(p.rmdAge) || 75;     // 73 if born 1951-59, 75 if born 1960 or later
@@ -73,15 +74,20 @@ export function project(plan) {
     const gap = Math.max(0, totalExp - income), surplus = Math.max(0, income - totalExp);
     const gB = prev.tdB * (1 + ret), gJ = prev.tdJ * (1 + ret), div = a => RMD_TABLE[Math.min(Math.max(a, 73), 95)];
     const rmdB = bAl && bAge >= rmdAgeB ? gB / div(bAge) : 0, rmdJ = jAl && jAge >= rmdAgeJ ? gJ / div(jAge) : 0, rmd = rmdB + rmdJ;
-    const dCash = Math.min(prev.cash * (1 + ret), gap);
-    const dTax = Math.min(prev.taxable * (1 + ret), gap - dCash);
-    const dTD = Math.min(gB + gJ, Math.max(rmd, gap - dCash - dTax));
+    // Where the money comes from. Default order is cash, taxable, TSP/IRA, Roth (or the order you pick); amounts you choose for a
+    // specific year are taken first; any shortfall is filled in order; required minimums are always taken from TSP/IRA.
+    const avail = { cash: prev.cash * (1 + ret), taxable: prev.taxable * (1 + ret), taxdef: gB + gJ, roth: prev.roth * (1 + ret) };
+    const order = g.drawOrder && g.drawOrder.length === 4 ? g.drawOrder : ['cash', 'taxable', 'taxdef', 'roth'], want = (plan.drawPlan || {})[A], dr = { cash: 0, taxable: 0, taxdef: 0, roth: 0 };
+    if (want && !only) for (const k of order) dr[k] = Math.min(avail[k], Math.max(0, Number(want[k]) || 0));
+    let need = gap - (dr.cash + dr.taxable + dr.taxdef + dr.roth);
+    for (const k of order) { if (need <= 0) break; const x = Math.min(avail[k] - dr[k], need); dr[k] += x; need -= x; }
+    dr.taxdef = Math.max(dr.taxdef, Math.min(avail.taxdef, rmd));
+    const dCash = dr.cash, dTax = dr.taxable, dTD = dr.taxdef, dRoth = dr.roth, redeposit = Math.max(0, dCash + dTax + dTD + dRoth - gap);
     const extra = dTD - rmd, roomB = gB - rmdB, roomJ = gJ - rmdJ, roomT = roomB + roomJ;   // beyond the minimums, draw from both pro rata
     const tdB = Math.max(0, gB - rmdB - (roomT > 0 ? extra * roomB / roomT : 0)), tdJ = Math.max(0, gJ - rmdJ - (roomT > 0 ? extra * roomJ / roomT : 0));
-    const dRoth = Math.min(prev.roth * (1 + ret), Math.max(0, gap - dCash - dTax - dTD));
     const ov = k => act[k] != null && act[k] !== '' ? Number(act[k]) : null;
     const cash = ov('cash') ?? (prev.cash * (1 + ret) - dCash);
-    const taxable = ov('taxable') ?? (prev.taxable * (1 + ret) - dTax + surplus + Math.max(0, dTD - (gap - dCash - dTax)));
+    const taxable = ov('taxable') ?? (prev.taxable * (1 + ret) - dTax + surplus + redeposit);
     const taxdefOv = ov('taxdef'), taxdef = taxdefOv ?? (tdB + tdJ), sc = taxdefOv != null && tdB + tdJ > 0 ? taxdefOv / (tdB + tdJ) : 1;
     const roth = ov('roth') ?? (prev.roth * (1 + ret) - dRoth);
     rows.push({ year: A, bAge, jAge, ret, rmdB, rmdJ, tdB: tdB * sc, tdJ: tdJ * sc, rmdAgeB, rmdAgeJ, bPen, bSupp, bSS, jPen, jSS, salary: sal, income, living, travel, medB, planned, totalExp, gap, surplus, rmd,
