@@ -28,15 +28,26 @@ export function startBalances(plan) {
   return b;
 }
 
+// tax-deferred (TSP / traditional IRA) balance by owner, because each person's required minimum depends on their own age
+export function startTD(plan) {
+  const r = { brett: 0, julie: 0 };
+  for (const a of plan.accounts) if (a.type === 'taxdef' && (!plan.only || a.owner === plan.only)) r[a.owner === 'julie' ? 'julie' : 'brett'] += Number(a.balance) || 0;
+  return r;
+}
+export const rmdAgeOf = p => Number(p.rmdAge) || 75;     // 73 if born 1951-59, 75 if born 1960 or later
+
 export function project(plan) {
   const g = plan.global, B = plan.brett, J = plan.julie, S = scenarioOf(plan), sv = plan.survivor, bal0 = startBalances(plan);
   const bY = d(B.dob).y, jY = d(J.dob).y, bRet = d(B.retDate), jRet = d(J.retDate);
   const only = plan.only || null, mb = !only || only === 'brett' ? 1 : 0, mj = !only || only === 'julie' ? 1 : 0, share = only ? 0.5 : 1;   // 'only' = one person's own outlook
-  const rows = []; let prev = { cash: bal0.cash, taxable: bal0.taxable, taxdef: bal0.taxdef, roth: bal0.roth };
+  const td0 = startTD(plan), rmdAgeB = rmdAgeOf(B), rmdAgeJ = rmdAgeOf(J);
+  const rows = []; let prev = { cash: bal0.cash, taxable: bal0.taxable, taxdef: bal0.taxdef, roth: bal0.roth, tdB: td0.brett, tdJ: td0.julie };
   for (let A = g.startYear; A <= g.endYear; A++) {
     const act = (plan.actuals || {})[A] || {};
     const bAge = A - bY, jAge = A - jY, bAl = A <= bY + B.endAge ? 1 : 0, jAl = A <= jY + J.endAge ? 1 : 0;
-    const rAge = only === 'brett' ? bAge : jAge, rStart = only === 'brett' ? 75 : 73;
+    const rAge = only === 'brett' ? bAge : only === 'julie' ? jAge : Math.max(bAge, jAge);   // growth switches by the older of you
+    if (!bAl && prev.tdB) { prev = Object.assign({}, prev, { tdJ: prev.tdJ + prev.tdB, tdB: 0 }); }   // an account passes to the survivor
+    if (!jAl && prev.tdJ) { prev = Object.assign({}, prev, { tdB: prev.tdB + prev.tdJ, tdJ: 0 }); }
     const ret = (rAge >= g.switchAge ? g.retConserv : g.retGrowth) + S.retAdj;
     const f = (1 + S.infl) ** (A - g.startYear), both = bAl && jAl, one = bAl || jAl;
     const aliveFactor = only ? (only === 'brett' ? bAl : jAl) : both ? 1 : one ? sv.factor : 0;
@@ -51,8 +62,8 @@ export function project(plan) {
     const bSS = both ? ssRawB : bAl && !jAl ? Math.max(ssRawB, ssRawJ) : 0;
     const jPen = jAl ? penRawJ : bAl ? sv.pct * penRawJ : 0;
     const jSS = both ? ssRawJ : jAl && !bAl ? Math.max(ssRawB, ssRawJ) : 0;
-    const sal = mb * (B.netSalary || 0) * (A > bRet.y ? 0 : A === bRet.y ? bRet.m : 12) * (1 + g.salaryRaise) ** (A - g.startYear)
-      + mj * (J.netSalary || 0) * (A > jRet.y ? 0 : A === jRet.y ? jRet.m : 12) * (1 + g.salaryRaise) ** (A - g.startYear);
+    const sal = mb * (B.netSalary || 0) * (A > bRet.y ? 0 : A === bRet.y ? bRet.m : 12) * (1 + (g.salaryRaise || 0)) ** (A - g.startYear)
+      + mj * (J.netSalary || 0) * (A > jRet.y ? 0 : A === jRet.y ? jRet.m : 12) * (1 + (g.salaryRaise || 0)) ** (A - g.startYear);
     const income = mb * (bPen + bSupp + bSS) + mj * (jPen + jSS) + sal;
     const living = (mb * (B.baseMonthly || 0) + mj * (J.baseMonthly || 0)) * 12 * f * aliveFactor;
     const travel = S.travel * share * f * aliveFactor;
@@ -60,19 +71,22 @@ export function project(plan) {
     const planned = sum((plan.planned || []).filter(x => Number(x.year) === A).map(x => (Number(x.amount) || 0) * share));
     const totalExp = act.expenses != null && act.expenses !== '' ? Number(act.expenses) : living + travel + medB + planned;
     const gap = Math.max(0, totalExp - income), surplus = Math.max(0, income - totalExp);
-    const rmd = rAge >= rStart ? prev.taxdef * (1 + ret) / RMD_TABLE[Math.min(Math.max(rAge, 73), 95)] : 0;
+    const gB = prev.tdB * (1 + ret), gJ = prev.tdJ * (1 + ret), div = a => RMD_TABLE[Math.min(Math.max(a, 73), 95)];
+    const rmdB = bAl && bAge >= rmdAgeB ? gB / div(bAge) : 0, rmdJ = jAl && jAge >= rmdAgeJ ? gJ / div(jAge) : 0, rmd = rmdB + rmdJ;
     const dCash = Math.min(prev.cash * (1 + ret), gap);
     const dTax = Math.min(prev.taxable * (1 + ret), gap - dCash);
-    const dTD = Math.min(prev.taxdef * (1 + ret), Math.max(rmd, gap - dCash - dTax));
+    const dTD = Math.min(gB + gJ, Math.max(rmd, gap - dCash - dTax));
+    const extra = dTD - rmd, roomB = gB - rmdB, roomJ = gJ - rmdJ, roomT = roomB + roomJ;   // beyond the minimums, draw from both pro rata
+    const tdB = Math.max(0, gB - rmdB - (roomT > 0 ? extra * roomB / roomT : 0)), tdJ = Math.max(0, gJ - rmdJ - (roomT > 0 ? extra * roomJ / roomT : 0));
     const dRoth = Math.min(prev.roth * (1 + ret), Math.max(0, gap - dCash - dTax - dTD));
     const ov = k => act[k] != null && act[k] !== '' ? Number(act[k]) : null;
     const cash = ov('cash') ?? (prev.cash * (1 + ret) - dCash);
     const taxable = ov('taxable') ?? (prev.taxable * (1 + ret) - dTax + surplus + Math.max(0, dTD - (gap - dCash - dTax)));
-    const taxdef = ov('taxdef') ?? (prev.taxdef * (1 + ret) - dTD);
+    const taxdefOv = ov('taxdef'), taxdef = taxdefOv ?? (tdB + tdJ), sc = taxdefOv != null && tdB + tdJ > 0 ? taxdefOv / (tdB + tdJ) : 1;
     const roth = ov('roth') ?? (prev.roth * (1 + ret) - dRoth);
-    rows.push({ year: A, bAge, jAge, ret, bPen, bSupp, bSS, jPen, jSS, salary: sal, income, living, travel, medB, planned, totalExp, gap, surplus, rmd,
+    rows.push({ year: A, bAge, jAge, ret, rmdB, rmdJ, tdB: tdB * sc, tdJ: tdJ * sc, rmdAgeB, rmdAgeJ, bPen, bSupp, bSS, jPen, jSS, salary: sal, income, living, travel, medB, planned, totalExp, gap, surplus, rmd,
       dCash, dTax, dTD, dRoth, cash, taxable, taxdef, roth, total: cash + taxable + taxdef + roth, unfunded: Math.max(0, gap - dCash - dTax - dTD - dRoth), bAlive: bAl, jAlive: jAl });
-    prev = { cash, taxable, taxdef, roth };
+    prev = { cash, taxable, taxdef, roth, tdB: tdB * sc, tdJ: tdJ * sc };
   }
   return rows;
 }
@@ -99,7 +113,7 @@ export function ssOptimizer(p, fra) {
 export function rothWindow(plan) {
   const g = plan.global, B = plan.brett, J = plan.julie, S = scenarioOf(plan), bY = d(B.dob).y, jY = d(J.dob).y;
   const bRet = d(B.retDate).y, jRet = d(J.retDate).y, suppEnd = d(B.suppEnd).y, bSS = d(B.ssStart).y;
-  const first = Math.max(bRet, jRet) + 1, last = jY + 73 - 1, rows = [];
+  const first = Math.max(bRet, jRet) + 1, last = Math.min(bY + rmdAgeOf(B), jY + rmdAgeOf(J)) - 1, rows = [];
   for (let A = first; A <= last; A++) {
     const gross = B.grossPension * 12 * (1 + S.cola) ** (A - bRet) + J.grossPension * 12 * (1 + S.cola) ** (A - jRet) + (A < suppEnd ? B.suppGross * 12 : 0)
       + 0.85 * J.ssGross * 12 * (1 + S.infl) ** (A - jRet) + 0.85 * (A >= bSS ? B.ssGross * 12 * (1 + S.infl) ** (A - bSS) : 0);

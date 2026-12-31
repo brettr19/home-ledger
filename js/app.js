@@ -5,6 +5,7 @@ import { renderPayee } from './payee.js';
 import { renderSettings } from './settings.js';
 import { renderDashboard, renderProjection, renderSS, renderRoth } from './planner.js';
 import { renderInputs } from './inputs.js';
+import { renderWithdrawals } from './withdrawals.js';
 import { openEntry } from './entry.js';
 import { esc, curMonth, shiftMonth, toast, $, MON, monthLabel } from './ui.js';
 import { catName } from './cats.js';
@@ -14,7 +15,7 @@ const st = { tab: 'month', who: 'household', ym: curMonth(), cat: null, q: '', y
 if (!cfg0.person) cfg0.person = 'brett';
 let lastYear = null;
 const NAV = [['Ledger', null], ['Month', 'month', 'Every entry, one month at a time'], ['Year', 'year', 'Category totals by month'], ['By payee', 'payee', 'Where the money goes, store by store and bill by bill'],
-  ['Plan', null], ['Dashboard', 'dashboard', 'Where you stand and where the plan is headed'], ['Plan inputs', 'inputs', 'The numbers behind the plan'], ['Year by year', 'projection', 'Income, spending and balances for every year'], ['Social Security', 'ss', 'When to start claiming'], ['Roth window', 'roth', 'Room to convert at a lower tax rate'],
+  ['Plan', null], ['Dashboard', 'dashboard', 'Where you stand and where the plan is headed'], ['Plan inputs', 'inputs', 'The numbers behind the plan'], ['Year by year', 'projection', 'Income, spending and balances for every year'], ['Withdrawals', 'withdrawals', 'When to take money out, required minimums and a log of what you took'], ['Social Security', 'ss', 'When to start claiming'], ['Roth window', 'roth', 'Room to convert at a lower tax rate'],
   ['Settings', null], ['Settings', 'settings', 'Who is using this computer and the GitHub connection']];
 const PLAN_TABS = ['dashboard', 'projection', 'ss', 'roth', 'inputs'], LEDGER_TABS = ['month', 'year', 'payee'];
 
@@ -39,6 +40,7 @@ function render() {
   if (st.tab === 'dashboard') renderDashboard(root, st);
   else if (st.tab === 'inputs') renderInputs(root, st);
   else if (st.tab === 'projection') renderProjection(root, st);
+  else if (st.tab === 'withdrawals') renderWithdrawals(root, st, act);
   else if (st.tab === 'ss') renderSS(root);
   else if (st.tab === 'roth') renderRoth(root);
   else if (st.tab === 'month') renderMonth(root, st, act);
@@ -81,7 +83,8 @@ $('#scn').addEventListener('change', () => { const p = S.getPlan(); if (!p) retu
 $('#sheet').addEventListener('click', ev => { if (ev.target === ev.currentTarget) ev.currentTarget.close(); });
 let busy = false;
 S.onStatus(() => chip());
-const afterSync = () => { const a = document.activeElement; if (a && /INPUT|SELECT|TEXTAREA/.test(a.tagName) && $('#view').contains(a)) return chip(); render(); };
+const afterSync = () => { const a = document.activeElement; if (['#q-a', '#q-g', '#q-n', '#w-m'].some(s => { const e = $(s); return e && e.value; })) return chip();   // never redraw over a half-typed entry
+  if (a && /INPUT|SELECT|TEXTAREA/.test(a.tagName) && $('#view').contains(a)) return chip(); render(); };
 if (!S.isSetup()) st.tab = 'settings';
 render();
 if (S.isSetup()) S.sync().then(() => afterSync()).catch(() => render());

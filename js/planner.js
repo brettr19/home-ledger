@@ -1,7 +1,7 @@
 import * as S from './store.js';
 import { project, summary, ssOptimizer, rothWindow, scenarioOf, netPension, netSupp, netSS, startBalances } from './engine.js';
 import { stacked, lines, COL } from './charts.js';
-import { esc, money, curMonth } from './ui.js';
+import { esc, money, curMonth, toast } from './ui.js';
 
 export const noPlan = () => `<div class="card"><h3>The plan isn't in your data repository yet</h3><p>Upload the <b>plan</b> folder from <b>finance-data-plan.zip</b> to the <b>finance-data</b> repository (same way as the history folder), then press <b>Sync now</b> in Settings.</p></div>`;
 export const viewPlan = (plan, who) => (who === 'brett' || who === 'julie') ? Object.assign({}, plan, { only: who, actuals: {} }) : plan;
@@ -88,14 +88,16 @@ export function renderSS(root) {
   root.innerHTML = `<div class="grid g2">${card('brett')}${card('julie')}</div>`;
 }
 
-export function renderRoth(root) {
-  const plan = S.getPlan(); if (!plan) { root.innerHTML = noPlan(); return; }
+export function renderRoth(host) {
+  const plan = S.getPlan(); if (!plan) { host.innerHTML = noPlan(); return; }
+  const root = document.createElement('div'); host.replaceChildren(root);
   const w = rothWindow(plan);
-  root.innerHTML = `<div class="grid g3" style="margin-bottom:14px"><div class="kpi"><small>Years in the window</small><b>${w.rows.length}</b><span>${w.rows[0] ? w.rows[0].year + '–' + w.rows[w.rows.length - 1].year : ''}</span></div>
+  root.innerHTML = `<div class="card"><h3>Tax numbers used here</h3><div class="form"><div class="frow"><label for="r-sd">Standard deduction<small>Joint, today's dollars</small></label><input id="r-sd" data-g="stdDed" inputmode="decimal" value="${plan.global.stdDed}"></div><div class="frow"><label for="r-bt">Top of the 22% bracket<small>Taxable income, joint, today's dollars</small></label><input id="r-bt" data-g="bracketTop" inputmode="decimal" value="${plan.global.bracketTop}"></div></div><p class="note">These change with the tax law each year. Update them each January.</p></div><div class="grid g3" style="margin-bottom:14px"><div class="kpi"><small>Years in the window</small><b>${w.rows.length}</b><span>${w.rows[0] ? w.rows[0].year + '–' + w.rows[w.rows.length - 1].year : ''}</span></div>
   <div class="kpi"><small>Room to convert in total</small><b>${money(w.total)}</b><span>Up to the top of the 22% bracket</span></div><div class="kpi"><small>Average per year</small><b>${money(w.rows.length ? w.total / w.rows.length : 0)}</b><span>Taxed at 22% or less</span></div></div>
-  <p class="note">The window runs from the first full year after you're both retired until Julie's required withdrawals begin at 73. Income here is pensions, the supplement and the taxable part of Social Security.</p>
+  <p class="note">The window runs from the first full year after you're both retired until the first of your required withdrawals begins. Income here is pensions, the supplement and the taxable part of Social Security.</p>
   <div class="wrap"><table class="tbl"><thead><tr><th>Year</th><th>Brett</th><th>Julie</th><th>Taxable income before conversion</th><th>Bracket ceiling</th><th class="sum">Room to convert</th></tr></thead><tbody>
   ${w.rows.map(r => `<tr><td>${r.year}</td><td>${r.bAge}</td><td>${r.jAge}</td><td>${money(r.taxable)}</td><td>${money(r.top)}</td><td class="sum good">${money(r.headroom)}</td></tr>`).join('')}
   <tr class="tot"><td colspan="5">Total</td><td class="sum">${money(w.total)}</td></tr></tbody></table></div>
   <p class="note">Estimates only. Confirm bracket limits and your exact income with a tax professional before converting.</p>`;
+  root.querySelectorAll('[data-g]').forEach(i => i.addEventListener('change', () => { const v = parseFloat(i.value.replace(/[$,\s]/g, '')); if (!(v > 0)) return toast('That doesn\'t look like a number'); const p2 = S.getPlan(); p2.global[i.dataset.g] = v; S.savePlan(p2); renderRoth(host); }));
 }
