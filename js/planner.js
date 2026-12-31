@@ -110,7 +110,7 @@ export function renderProjection(root, st) {
   const add = (grp, arr) => { if (c[grp]) cols.push(...arr.map(x => x.concat(grp))); };
   add('inc', jl ? [['Pension', r => m(r.jPen)], ['Social Security', r => m(r.jSS)], ['Pay', r => m(r.salary)]] : [['Pension', r => m(r.bPen)], ['Supplement', r => m(r.bSupp)], ['Social Security', r => m(r.bSS)], ['Pay', r => m(r.salary)]]);
   cols.push(['Income', r => m(r.income), 's']);
-  add('exp', [['Living', r => m(r.living)], ['Travel', r => m(r.travel)], ['Medicare B', r => m(r.medB)], ['Planned', r => m(r.planned)]]);
+  add('exp', [['Living', r => m(r.living)], ['Travel', r => m(r.travel)], ['Medicare B', r => m(r.medB - (r.irmaa || 0))], ['Medicare surcharge', r => m(r.irmaa || 0)], ['Planned', r => m(r.planned)]]);
   cols.push(['Spending', r => m(r.totalExp), 's'], ['Short by', r => m(r.gap), 's'], ['RMD', r => m(r.rmd)]);
   add('draw', [['From cash', r => m(r.dCash)], ['From taxable', r => m(r.dTax)], ['From TSP/IRA', r => m(r.dTD)], ['From Roth', r => m(r.dRoth)]]);
   add('bal', [['Cash', r => m(r.cash)], ['Taxable', r => m(r.taxable)], ['TSP / IRA', r => m(r.taxdef)], ['Roth', r => m(r.roth)]]);
