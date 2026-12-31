@@ -1,11 +1,12 @@
 import * as S from './store.js';
 import { project, summary } from './engine.js';
 import { viewPlan, noPlan } from './planner.js';
+import { ORDERS } from './strategy.js';
 import { esc, money, toast } from './ui.js';
 
 const INC = [['bPen', 'Brett pension', '#2b6cb0'], ['bSupp', 'Brett FERS supplement', '#ed8936'], ['bSS', 'Brett Social Security', '#ecc94b'], ['jPen', 'Julie pension', '#38b2ac'], ['jSS', 'Julie Social Security', '#a3c93a'], ['salary', 'Pay from work', '#a0aec0']];
 const DRW = [['dCash', 'cash', 'From cash', '#ec6fb0'], ['dTax', 'taxable', 'From taxable accounts', '#8b5cf6'], ['dTD', 'taxdef', 'From TSP / IRA', '#4a9d3f'], ['dRoth', 'roth', 'From Roth', '#0e7490']];
-const ORDERS = [
+const ORDERS_OLD = [
   ['Cash, then taxable, then TSP / IRA, then Roth', ['cash', 'taxable', 'taxdef', 'roth']],
   ['Taxable first, then cash, TSP / IRA, Roth', ['taxable', 'cash', 'taxdef', 'roth']],
   ['TSP / IRA first, then cash, taxable, Roth', ['taxdef', 'cash', 'taxable', 'roth']],
