@@ -108,7 +108,7 @@ export function renderProjection(root, st) {
   const m = v => Math.abs(v) < 0.5 ? '<span class="mute">·</span>' : money(v);
   const jl = st.who === 'julie', cols = [['Year', r => r.year, 'y'], ['Age', r => jl ? r.jAge : r.bAge, 'a']];
   const add = (grp, arr) => { if (c[grp]) cols.push(...arr.map(x => x.concat(grp))); };
-  add('inc', jl ? [['Pension', r => m(r.jPen)], ['Social Security', r => m(r.jSS)], ['Pay', r => m(r.salary)]] : [['Pension', r => m(r.bPen)], ['Supplement', r => m(r.bSupp)], ['Social Security', r => m(r.bSS)], ['Pay', r => m(r.salary)]]);
+  add('inc', jl ? [['Pension', r => m(r.jPen)], ['Social Security', r => m(r.jSS)], ['Wages', r => m(r.salary)]] : [['Pension', r => m(r.bPen)], ['Supplement', r => m(r.bSupp)], ['Social Security', r => m(r.bSS)], ['Wages', r => m(r.salary)]]);
   cols.push(['Income', r => m(r.income), 's']);
   add('exp', [['Living', r => m(r.living)], ['Travel', r => m(r.travel)], ['Medicare B', r => m(r.medB - (r.irmaa || 0))], ['Medicare surcharge', r => m(r.irmaa || 0)], ['Planned', r => m(r.planned)]]);
   cols.push(['Spending', r => m(r.totalExp), 's'], ['Short by', r => m(r.gap), 's'], ['RMD', r => m(r.rmd)]);

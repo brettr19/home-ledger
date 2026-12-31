@@ -194,7 +194,8 @@ export function getPlan() {
   const sh = getDoc('plan/shared.json'), b = getDoc('plan/brett.json'), j = getDoc('plan/julie.json');
   if (!sh || !b || !j) return null;
   const plan = cl({ v: 1, global: Object.assign({}, sh.global, { scenario: 'Base' }), survivor: sh.survivor, planned: sh.planned || [], actuals: sh.actuals || {}, drawPlan: sh.drawPlan || {},
-    brett: b.info, julie: j.info, accounts: [].concat(b.accounts || [], j.accounts || []), withdrawals: [].concat(b.withdrawals || [], j.withdrawals || []) });
+    brett: b.info, julie: j.info, accounts: [].concat(b.accounts || [], j.accounts || []), withdrawals: [].concat(b.withdrawals || [], j.withdrawals || []), wages: [].concat(b.wages || [], j.wages || []) });
+  for (const k of ['brett', 'julie']) if (plan[k].netSalary > 0) { if (!plan.wages.some(w => w.id === 'w-pay-' + k)) plan.wages.push({ id: 'w-pay-' + k, owner: k, label: 'Pay while working', amount: +plan[k].netSalary, start: '', end: 'retire', paye: true, grow: false }); delete plan[k].netSalary; }   // the old take-home pay box becomes an ordinary pay item
   for (const k of ['brett', 'julie']) { if (plan[k].dob) plan[k].fra = fraOf(plan[k].dob);   // set by the birth year, not typed
     if (plan[k].dob && plan[k].ssStart) { const [by, bm] = plan[k].dob.split('-').map(Number), [sy, sm] = plan[k].ssStart.split('-').map(Number), age = ((sy - by) * 12 + (sm - bm)) / 12; plan[k].ssAge = age < 62.17 ? 62 : Math.min(70, Math.round(age * 12) / 12); }   // the start date decides the claim age, so the two can never disagree
     if (plan[k].spendFrom === 'ledger') { const L = ledgerBase(k, 12); if (L && L.months >= (plan[k].ledgerMin || 12)) plan[k].baseLive = L.base; } }
@@ -203,8 +204,8 @@ export function getPlan() {
 export function savePlan(plan) {         // split the assembled plan back into its three files
   plan = Object.assign({}, plan, { brett: Object.assign({}, plan.brett), julie: Object.assign({}, plan.julie) }); delete plan.brett.baseLive; delete plan.julie.baseLive;   // the live ledger figure is never saved
   const sh = { v: 1, kind: 'shared', global: plan.global, survivor: plan.survivor, planned: plan.planned, actuals: plan.actuals, drawPlan: plan.drawPlan || {} };
-  const b = { v: 1, kind: 'person', person: 'brett', info: plan.brett, accounts: plan.accounts.filter(a => a.owner === 'brett'), withdrawals: (plan.withdrawals || []).filter(w => w.owner === 'brett') };
-  const j = { v: 1, kind: 'person', person: 'julie', info: plan.julie, accounts: plan.accounts.filter(a => a.owner === 'julie'), withdrawals: (plan.withdrawals || []).filter(w => w.owner === 'julie') };
+  const b = { v: 1, kind: 'person', person: 'brett', info: plan.brett, accounts: plan.accounts.filter(a => a.owner === 'brett'), withdrawals: (plan.withdrawals || []).filter(w => w.owner === 'brett'), wages: (plan.wages || []).filter(w => w.owner === 'brett') };
+  const j = { v: 1, kind: 'person', person: 'julie', info: plan.julie, accounts: plan.accounts.filter(a => a.owner === 'julie'), withdrawals: (plan.withdrawals || []).filter(w => w.owner === 'julie'), wages: (plan.wages || []).filter(w => w.owner === 'julie') };
   const same = (path, d) => JSON.stringify(Object.assign({}, getDoc(path), { updated: 0 })) === JSON.stringify(Object.assign({}, d, { updated: 0 }));
   if (!same('plan/shared.json', sh)) putDoc('plan/shared.json', sh);
   if (!same('plan/brett.json', b)) putDoc('plan/brett.json', b);

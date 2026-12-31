@@ -12,7 +12,7 @@ const inflF = (plan, A, infl) => (1 + infl) ** Math.max(0, A - gv(plan.global, '
 export function baseOrdinary(plan, r) {
   const B = plan.brett, J = plan.julie, mb = plan.only === 'julie' ? 0 : 1, mj = plan.only === 'brett' ? 0 : 1;
   return mb * ((r.bPen || 0) * rho(B) + (r.bSupp || 0) / (1 - (B.suppTax || 0)) + 0.85 * (r.bSS || 0) / (1 - (B.ssTax || 0))) +
-    mj * ((r.jPen || 0) * rho(J) + 0.85 * (r.jSS || 0) / (1 - (J.ssTax || 0))) + (r.salary || 0) * 1.3;
+    mj * ((r.jPen || 0) * rho(J) + 0.85 * (r.jSS || 0) / (1 - (J.ssTax || 0))) + (r.salary || 0) * 1.3 + (r.wages || 0);
 }
 // gross income at which this year's 22% bracket ends (standard deduction included)
 export const bracketCap = (plan, A, infl) => (gv(plan.global, 'top22Single') + gv(plan.global, 'stdSingle')) * inflF(plan, A, infl);
@@ -44,6 +44,6 @@ export function stateTax(plan, A, infl, r, draws = 0) {
   const g = plan.global, rate = g.stateTaxRate != null && g.stateTaxRate !== '' ? Number(g.stateTaxRate) : 0.047; if (!(rate > 0)) return 0;
   const f = inflF(plan, A, infl), B = plan.brett, J = plan.julie, mb = plan.only === 'julie' ? 0 : 1, mj = plan.only === 'brett' ? 0 : 1;
   const one = (p, pen, ss) => { const penTax = pen * rho(p), ssInc = 0.85 * ss / (1 - (p.ssTax || 0)), cap = Math.max(0, MO_PENSION_CAP * f - ssInc); return Math.max(0, penTax - cap); };
-  const taxable = mb * (one(B, r.bPen || 0, r.bSS || 0) + (r.bSupp || 0) / (1 - (B.suppTax || 0))) + mj * one(J, r.jPen || 0, r.jSS || 0) + (r.salary || 0) * 1.3 + draws - gv(g, 'stdSingle') * f * (plan.only ? 1 : 2);
+  const taxable = mb * (one(B, r.bPen || 0, r.bSS || 0) + (r.bSupp || 0) / (1 - (B.suppTax || 0))) + mj * one(J, r.jPen || 0, r.jSS || 0) + (r.salary || 0) * 1.3 + (r.wages || 0) + draws - gv(g, 'stdSingle') * f * (plan.only ? 1 : 2);
   return rate * Math.max(0, taxable);
 }
