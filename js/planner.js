@@ -4,7 +4,7 @@ import { TAX_DEFAULTS } from './tax.js';
 import * as S from './store.js';
 import { project, summary, ssOptimizer, rothWindow, scenarioOf, netPension, netSupp, netSS, startBalances } from './engine.js';
 import { stacked, lines, COL } from './charts.js';
-import { esc, money, curMonth, toast } from './ui.js';
+import { esc, money, curMonth, toast, firstPlanYear } from './ui.js';
 
 export const noPlan = () => `<div class="card"><h3>The plan isn't in your data repository yet</h3><p>Upload the <b>plan</b> folder from <b>finance-data-plan.zip</b> to the <b>finance-data</b> repository (same way as the history folder), then press <b>Sync now</b> in Settings.</p></div>`;
 export const viewPlan = (plan, who) => (who === 'brett' || who === 'julie') ? Object.assign({}, plan, { only: who, actuals: {} }) : plan;
@@ -29,7 +29,7 @@ export function renderDashboard(root, st, act) {
   const rows = project(plan), sm = summary(plan, rows), sc = scenarioOf(plan), snap = ledgerSnapshot([who]);
   const worst = sm.outcome.startsWith('Runs short');
   const scn = plan.global.scenarios.map(s => { const r = project(withScenario(plan, s.name)), q = summary(plan, r); return { name: s.name, end: q.ending, min: q.min, out: q.outcome, cur: s.name === plan.global.scenario }; });
-  const yrs = rows.map(r => r.year);
+  const shown = rows.filter(r => r.year >= firstPlanYear()), yrs = shown.map(r => r.year);
   root.innerHTML = `
   <p class="note" style="margin:0 0 10px"><b>${nm}'s plan on its own:</b> ${nm}'s accounts, pension${who === 'brett' ? ', supplement' : ''} and Social Security, everyday spending and Medicare, and half of the travel and one-time costs.</p>
   ${[plan0.brett, plan0.julie].some(x => x.status !== 'final') ? `<p class="note" style="margin:0 0 10px">Still estimates: ${[plan0.brett, plan0.julie].filter(x => x.status !== 'final').map(x => esc(x.name)).join(' and ')}'s retirement numbers. Mark them Final in Plan inputs once confirmed.</p>` : ''}
@@ -43,7 +43,7 @@ export function renderDashboard(root, st, act) {
   <div id="dc"></div><div id="sc"></div>
   <div class="grid g21">
     <div>
-      <div class="card"><h3>Where the money is, year by year</h3>${stacked(yrs, [['Cash', 'cash'], ['Taxable', 'taxable'], ['Tax-deferred (TSP / IRA)', 'taxdef'], ['Roth', 'roth']].map(([n, k]) => ({ name: n, color: COL[k], vals: rows.map(r => r[k]) })))}</div>
+      <div class="card"><h3>Where the money is, year by year</h3>${stacked(yrs, [['Cash', 'cash'], ['Taxable', 'taxable'], ['Tax-deferred (TSP / IRA)', 'taxdef'], ['Roth', 'roth']].map(([n, k]) => ({ name: n, color: COL[k], vals: shown.map(r => r[k]) })))}</div>
     </div>
     <div>
       <div class="card"><h3>What-if scenarios</h3><table class="tbl"><thead><tr><th>Scenario</th><th>In ${sm.endYear}</th><th>Lowest</th></tr></thead><tbody>

@@ -32,7 +32,7 @@ export const netSS = p => (p.ssAge > 62 ? benefitAt(p, p.ssAge) : (p.ssGross || 
 export function startBalances(plan) {
   const b = { cash: 0, taxable: 0, taxdef: 0, roth: 0 };
   for (const a of plan.accounts) if (!plan.only || a.owner === plan.only) { const r = rothPart(a); b[a.type] += (Number(a.balance) || 0) - r; b.roth += r; }   // a Roth slice inside a TSP counts as Roth
-  for (const k of ['brett', 'julie']) { if (plan.only && plan.only !== k) continue; const p = plan[k]; b.cash += (Number(p.alHours) || 0) * (Number(p.alRate) || 0); }
+  for (const k of ['brett', 'julie']) { if (plan.only && plan.only !== k) continue; const p = plan[k]; if (plan.global.leaveCash === true) b.cash += (Number(p.alHours) || 0) * (Number(p.alRate) || 0); }   // leave payouts: counted only if asked for; normally they land in an account you update
   return b;
 }
 

@@ -66,7 +66,6 @@ export function renderInputs(host, st) {
     ['sec', 'Everyday life'],
     ['Everyday spending per month', 'Without travel', 'baseMonthly', 'money2', 'bj'], ['ledger'],
     ['Take-home pay while working', 'Per month', 'netSalary', 'money2', 'j'],
-    ['Annual leave hours', 'Paid out at retirement', 'alHours', 'num', 'j'], ['Annual leave pay per hour', '', 'alRate', 'money2', 'j'],
   ];
   const peopleTable = `<table class="tbl pt"><thead><tr><th></th><th>${esc(plan.brett.name)}</th><th>${esc(plan.julie.name)}</th></tr></thead><tbody>${ROWS.map(r => {
     if (r[0] === 'sec') return `<tr class="g"><td colspan="3">${r[1]}</td></tr>`;

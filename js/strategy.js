@@ -1,6 +1,6 @@
 import * as S from './store.js';
 import { project, scenarioOf } from './engine.js';
-import { esc, money, toast } from './ui.js';
+import { esc, money, toast, firstPlanYear } from './ui.js';
 import { baseOrdinary, federalTax, bracketCap, marginalRate } from './tax.js';
 
 export const ORDERS = [
@@ -56,7 +56,7 @@ export function conversionYears(plan0, who) {
   const ord = r => baseOrdinary(p, r) + r.dTD;
   const peak = rows.reduce((m, r) => r.rmd > m.rmd ? r : m, rows[0]);
   const later = peak.rmd > 0.5 ? marginalRate(p, peak.year, infl, ord(peak)) : 0, laterYear = peak.year;
-  const out = rows.filter(r => r.year >= first && r.year <= last && r.year >= new Date().getFullYear()).map(r => {
+  const out = rows.filter(r => r.year >= first && r.year <= last && r.year >= firstPlanYear()).map(r => {
     const o = ord(r), cap = bracketCap(p, r.year, infl), now = marginalRate(p, r.year, infl, o), bal = r.taxdef;
     const room = Math.max(0, Math.min(cap - o, bal)), go = room > 500 && later > now;
     const tax = go ? federalTax(p, r.year, infl, o + room) - federalTax(p, r.year, infl, o) : 0;

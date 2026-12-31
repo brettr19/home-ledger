@@ -2,7 +2,7 @@ import * as S from './store.js';
 import { project, summary } from './engine.js';
 import { viewPlan, noPlan } from './planner.js';
 import { ORDERS, settingOf } from './strategy.js';
-import { esc, money, toast } from './ui.js';
+import { esc, money, toast, firstPlanYear } from './ui.js';
 
 const INC = [['bPen', 'Brett pension', '#2b6cb0'], ['bSupp', 'Brett FERS supplement', '#ed8936'], ['bSS', 'Brett Social Security', '#ecc94b'], ['jPen', 'Julie pension', '#38b2ac'], ['jSS', 'Julie Social Security', '#a3c93a'], ['salary', 'Pay from work', '#a0aec0']];
 const DRW = [['dCash', 'cash', 'From cash', '#ec6fb0'], ['dTax', 'taxable', 'From taxable accounts', '#8b5cf6'], ['dTD', 'taxdef', 'From TSP / IRA', '#4a9d3f'], ['dRoth', 'roth', 'From Roth', '#0e7490']];
@@ -21,7 +21,7 @@ export function renderIncomeChart(host, st, act) {
   const plan0 = S.getPlan(); if (!plan0) { host.innerHTML = noPlan(); return; }
   const root = document.createElement('div'); host.replaceChildren(root);
   const who = st.who, indiv = true, plan = viewPlan(plan0, who), g = plan.global, setting = settingOf(plan0, who);
-  const thisYear = new Date().getFullYear(), all = project(plan), rows = all.filter(r => r.year >= thisYear);
+  const thisYear = firstPlanYear(), all = project(plan), rows = all.filter(r => r.year >= thisYear);
   const sel = rows.find(r => r.year === st.cy) || rows[Math.min(1, rows.length - 1)]; st.cy = sel.year;
   const mask = r => ({ ...r, dTDs: Math.max(0, r.dTD - (r.conv || 0) - (r.convTax || 0)), ...(who === 'brett' ? { jPen: 0, jSS: 0 } : who === 'julie' ? { bPen: 0, bSupp: 0, bSS: 0 } : {}) });
   const R = rows.map(mask), series = INC.map(([f, n, c]) => ({ f, n, c })).filter(s => R.some(r => r[f_(s)] > 0.5)).concat([]);

@@ -11,3 +11,6 @@ export const dayLabel = d => { const x = new Date(d + 'T12:00:00'); return x.toL
 export const $ = (s, r = document) => r.querySelector(s);
 let tt; export const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2400); };
 export const parseAmt = s => { const n = Number(String(s).replace(/[$,\s]/g, '')); return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN; };
+
+// the first year worth planning: from December on, the year is as good as over
+export const firstPlanYear = () => new Date().getFullYear() + (new Date().getMonth() === 11 ? 1 : 0);
