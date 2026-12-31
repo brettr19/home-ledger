@@ -196,6 +196,7 @@ export function getPlan() {
   const plan = cl({ v: 1, global: Object.assign({}, sh.global, { scenario: 'Base' }), survivor: sh.survivor, planned: sh.planned || [], actuals: sh.actuals || {}, drawPlan: sh.drawPlan || {},
     brett: b.info, julie: j.info, accounts: [].concat(b.accounts || [], j.accounts || []), withdrawals: [].concat(b.withdrawals || [], j.withdrawals || []) });
   for (const k of ['brett', 'julie']) { if (plan[k].dob) plan[k].fra = fraOf(plan[k].dob);   // set by the birth year, not typed
+    if (plan[k].dob && plan[k].ssStart) { const [by, bm] = plan[k].dob.split('-').map(Number), [sy, sm] = plan[k].ssStart.split('-').map(Number), age = ((sy - by) * 12 + (sm - bm)) / 12; plan[k].ssAge = age < 62.17 ? 62 : Math.min(70, Math.round(age * 12) / 12); }   // the start date decides the claim age, so the two can never disagree
     if (plan[k].spendFrom === 'ledger') { const L = ledgerBase(k, 12); if (L && L.months >= (plan[k].ledgerMin || 12)) plan[k].baseLive = L.base; } }
   return plan;
 }
