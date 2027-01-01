@@ -23,17 +23,17 @@ export const groupOf = id => GROUP[id] || 'Other / Unsorted';
 
 // What belongs in each category. Shown as a pop-up when choosing a category.
 export const DESC = {
-  housing: 'Rent or mortgage, HOA, property tax, homeowner\'s insurance, repairs and maintenance.',
+  housing: 'Rent or mortgage, HOA, real estate tax, homeowner\'s insurance, mortgage life insurance, repairs and maintenance.',
   utilities: 'Electric, gas, water and sewer, trash, solar or wind programs.',
   phone_internet: 'Cell phone plans and home internet.',
   groceries: 'Food from the store. (Tick Traveling for groceries bought on a trip.)',
   dining: 'Restaurants, coffee, takeout and snacks. (Tick Traveling for meals on a trip.)',
   transportation: 'Gas, charging, tolls, parking, rideshare, transit, car washes. (Tick Traveling for fuel, Supercharging, tolls and parking on a trip.)',
-  vehicle: 'Car payment, car insurance, registration, repairs, tires, inspections.',
-  insurance: 'Life insurance and other insurance that is not for the car or the home.',
-  health: 'Doctor, pharmacy, dental, vision, gym. FEHB premiums come out of the annuity, so leave those out.',
-  travel: 'Lodging, airfare, rental cars, cruises and tours.',
-  entertainment: 'Concerts, movies, events, games and hobbies.',
+  vehicle: 'Car payment, car insurance, registration, repairs, tires, inspections, and Missouri personal property tax on cars, boats, motorcycles and similar.',
+  insurance: 'Older history only. New life insurance entries go under Housing (mortgage life) or the category they belong to.',
+  health: 'Doctor, pharmacy, dental, vision, gym.',
+  travel: 'Lodging, airfare, rental cars, cruises and tours. (No need to tick Traveling here, since this category is already all travel.)',
+  entertainment: 'Concerts, movies, events, games and hobbies. (Tick Traveling for things you do on a trip.)',
   subscriptions: 'Anything that renews automatically: streaming, news, apps, cloud storage, memberships.',
   shopping: 'Clothes, household goods, online orders and gifts.',
   services: 'Haircuts, lawn care, cleaning, tax preparation and other paid help.',
@@ -53,3 +53,8 @@ export const DESC = {
   unsorted: 'Older history: cash, Venmo and PayPal payments that were never sorted. Do not use for new entries.',
 };
 export const descOf = (type, id) => DESC[type === 'i' ? 'i:' + id : id] || '';
+
+export const FLAG_TIP = {
+  one: 'Tick for things that will not repeat: a car payoff, a big repair, a house sale cost, a one-off gift or family payment. One-time items are left out of the everyday average the Plan uses.',
+  tr: 'Tick for food, gas, parking, tolls and entertainment bought while on a trip. Not needed for the Travel category, which is already all travel. Later this helps set how much of each category counts as travel.',
+};

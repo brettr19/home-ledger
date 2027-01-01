@@ -1,6 +1,6 @@
 import { catName, PAY } from './cats.js';
 import * as S from './store.js';
-import { catOptions, catTip } from './entry.js';
+import { catOptions, catTip, flagTips } from './entry.js';
 import { openRecur } from './recur.js';
 import { esc, money, monthLabel, shiftMonth, parseAmt, today, toast, MON } from './ui.js';
 
@@ -27,7 +27,7 @@ export function renderMonth(root, st, act) {
     <label>Category<select id="q-c"></select></label>
     <label>Paid with<select id="q-p">${PAY.map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join('')}</select></label>
     <label>Note<input id="q-n" placeholder="Optional"></label>
-    <div style="display:flex;gap:10px;align-items:center"><label class="chk"><input id="q-o" type="checkbox"><span>One-time</span></label><label class="chk"><input id="q-tr" type="checkbox"><span>Traveling</span></label><button class="btn pri" type="submit">Add</button></div>
+    <div class="qact"><div class="qchk"><label class="chk"><input id="q-o" type="checkbox"><span>One-time</span></label><label class="chk"><input id="q-tr" type="checkbox"><span>Traveling</span></label></div><button class="btn pri" type="submit">Add</button></div>
     <div id="q-err" class="err" style="grid-column:1/-1;min-height:0"></div></form>`;
   if (H.any) h += `<p class="note">${esc(monthLabel(st.ym))} was imported from your old spreadsheet, so it shows by category only. Individual purchases start in 2027.${H.one ? ' One-time items (' + money(H.one) + ' net) are left out; the Year screen can include them.' : ''}</p>`;
   h += `<div class="grid g21"><div>
@@ -48,7 +48,7 @@ export function renderMonth(root, st, act) {
   // ---- quick entry ----
   const $ = id => root.querySelector(id), tt = $('#q-t'), cc = $('#q-c'), gg = $('#q-g'), pp = $('#q-p'); let touched = false;
   const fill = () => { cc.innerHTML = '<option value="">Category…</option>' + catOptions(tt.value, ''); $('#q-tags').innerHTML = tags.filter(x => x.t === tt.value).slice(0, 300).map(x => `<option value="${esc(x.tag)}">`).join(''); touched = false; };
-  catTip(cc, () => tt.value);
+  catTip(cc, () => tt.value); flagTips(root);
   fill(); tt.addEventListener('change', fill); cc.addEventListener('change', () => { touched = true; });
   const recall = () => { const k = gg.value.trim().toLowerCase(); if (!k || touched) return; const m = tags.find(x => x.t === tt.value && x.tag.toLowerCase() === k); if (m) { cc.value = m.c; if (m.pay) pp.value = m.pay; } };
   gg.addEventListener('change', recall); gg.addEventListener('blur', recall);

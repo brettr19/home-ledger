@@ -142,3 +142,6 @@ td.stale small{display:block;color:var(--warn);font-size:11.5px}td.stale input{b
 .guide-toc{display:flex;flex-wrap:wrap;gap:6px}.guide-sec h4{margin:16px 0 4px}.guide-sec p,.guide-sec li,.guide-sec dd{line-height:1.5}.guide-sec ul,.guide-sec ol{padding-left:22px}.guide-sec dt{font-weight:650;margin-top:8px}.guide-sec dd{margin:0 0 0 0}.guide{max-width:900px}@media print{#nav,#who,.guide-toc,[data-print]{display:none!important}}
 
 #cattip{position:fixed;z-index:9999;max-width:300px;padding:9px 12px;border-radius:8px;background:#22332d;color:#fff;font-size:13px;line-height:1.4;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none}#cattip[hidden]{display:none}
+
+.quick{grid-template-columns:122px 96px 96px minmax(0,1fr) minmax(0,1fr) 120px minmax(0,1.7fr) auto}.quick .qact{display:flex;gap:10px;align-items:center}.quick .qchk{display:grid;gap:4px}
+.quick{grid-template-columns:118px 88px 92px minmax(0,1fr) minmax(0,1.15fr) 108px minmax(0,1.4fr) auto}

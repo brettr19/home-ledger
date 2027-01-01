@@ -1,30 +1,36 @@
-import { EXP_GROUPS, INCOME, PAY, catName, descOf } from './cats.js';
+import { EXP_GROUPS, INCOME, PAY, catName, descOf, FLAG_TIP } from './cats.js';
 import * as S from './store.js';
 import { esc, today, parseAmt, toast, $, monthLabel } from './ui.js';
 
 const dlg = () => $('#sheet');
 export const catOptions = (type, sel) => {
   if (type === 'i') return INCOME.map(([id, n]) => `<option value="${id}" title="${esc(descOf('i', id))}"${id === sel ? ' selected' : ''}>${esc(n)}</option>`).join('');
-  let h = ''; for (const [g, list] of EXP_GROUPS) h += `<optgroup label="${esc(g)}">` + list.map(([id, n]) => `<option value="${id}" title="${esc(descOf('x', id))}"${id === sel ? ' selected' : ''}>${esc(n)}</option>`).join('') + '</optgroup>';
+  let h = ''; for (const [g, list0] of EXP_GROUPS) { const list = list0.filter(x => x[0] !== 'insurance' || sel === 'insurance'); if (list.length) h += `<optgroup label="${esc(g)}">` + list.map(([id, n]) => `<option value="${id}" title="${esc(descOf('x', id))}"${id === sel ? ' selected' : ''}>${esc(n)}</option>`).join('') + '</optgroup>'; }
   return h;
 };
 
-// Pop-up that explains the chosen category while the pointer is over the box or it has focus.
-export function catTip(sel, getType) {
+// Small pop-up that shows while the pointer is over an element (or it has keyboard focus).
+export function hoverTip(el, text, events = ['focus', 'change', 'keyup']) {
   let tip = document.getElementById('cattip');
   if (!tip) { tip = document.createElement('div'); tip.id = 'cattip'; tip.hidden = true; document.body.appendChild(tip); }
+  const hide = () => { tip.hidden = true; };
   const show = () => {
-    const txt = sel.value ? descOf(getType(), sel.value) : 'Pick a category to see what belongs in it.';
-    if (!txt) return hide();
-    const b = sel.getBoundingClientRect();
+    const txt = text(); if (!txt) return hide();
+    const b = el.getBoundingClientRect();
     tip.textContent = txt; tip.hidden = false;
     tip.style.left = Math.max(8, Math.min(b.left, innerWidth - 320)) + 'px';
     tip.style.top = (b.bottom + 6) + 'px';
   };
-  const hide = () => { tip.hidden = true; };
-  sel.addEventListener('mouseenter', show); sel.addEventListener('mouseleave', hide);
-  sel.addEventListener('focus', show); sel.addEventListener('blur', hide);
-  sel.addEventListener('change', show); sel.addEventListener('keyup', show);
+  el.addEventListener('mouseenter', show); el.addEventListener('mouseleave', hide); el.addEventListener('blur', hide, true);
+  events.forEach(ev => el.addEventListener(ev, show, ev === 'focus'));
+}
+export function catTip(sel, getType) {
+  hoverTip(sel, () => sel.value ? descOf(getType(), sel.value) : 'Pick a category to see what belongs in it.');
+}
+export function flagTips(root) {
+  const one = root.querySelector('#e-o, #q-o'), tr = root.querySelector('#e-tr, #q-tr');
+  if (one) hoverTip(one.closest('label'), () => FLAG_TIP.one, ['focusin']);
+  if (tr) hoverTip(tr.closest('label'), () => FLAG_TIP.tr, ['focusin']);
 }
 
 // tx: existing entry (edit) or null. opts.date: default date, opts.onDone: callback(ymOfSavedEntry)
@@ -46,8 +52,8 @@ export function openEntry(tx, opts = {}) {
     <datalist id="e-tags"></datalist>
     <label class="f">Category<select id="e-c"></select></label>
     <label class="f">Note<textarea id="e-n" rows="2" placeholder="What was this for? (optional)">${esc(t0.n)}</textarea></label>
-    <label class="chk"><input id="e-o" type="checkbox"${t0.o ? ' checked' : ''}><span><b>One-time</b><br><span class="note">Big, unusual items (house sale, car payoff). Left out of normal totals unless you include them.</span></span></label>
-    <label class="chk"><input id="e-tr" type="checkbox"${t0.tr ? ' checked' : ''}><span><b>Bought while traveling</b><br><span class="note">Food, gas, parking and so on from a trip. Later this can set how much of each category counts as travel.</span></span></label>
+    <label class="chk"><input id="e-o" type="checkbox"${t0.o ? ' checked' : ''}><span><b>One-time</b></span></label>
+    <label class="chk"><input id="e-tr" type="checkbox"${t0.tr ? ' checked' : ''}><span><b>Traveling</b></span></label>
     <div id="e-err" class="err" role="alert"></div>
     <div class="btns">
       <button type="submit" class="btn pri" data-go="close">Save</button>
@@ -55,7 +61,7 @@ export function openEntry(tx, opts = {}) {
       <button type="button" class="btn" id="e-x">Cancel</button>
     </div></form>`;
   const $a = $('#e-a', d), $c = $('#e-c', d), $g = $('#e-g', d), $p = $('#e-p', d), $err = $('#e-err', d);
-  catTip($c, () => type);
+  catTip($c, () => type); flagTips(d);
   const fill = () => {
     $c.innerHTML = '<option value="">Choose…</option>' + catOptions(type, t0.c);
     if (!catOptions(type, '').includes('value="' + t0.c + '"') && t0.c) $c.insertAdjacentHTML('beforeend', `<option value="${esc(t0.c)}" selected>${esc(catName(type, t0.c))} (older)</option>`);
