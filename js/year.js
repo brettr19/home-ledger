@@ -13,9 +13,9 @@ export function renderYear(root, st, act) {
   const cell = (v, t, c, m) => Math.abs(v) < 0.005 ? '<td class="z">–</td>' : `<td class="c${noted.has(t + ':' + c + ':' + m) ? ' hasnote' : ''}" data-act="cell" data-t="${t}" data-c="${esc(c)}" data-m="${m}"${noted.has(t + ':' + c + ':' + m) ? ' title="Has a note"' : ''}>${money(v)}</td>`;
   const row = (t, c, arr, label) => { const s = sum(arr), n = arr.filter(v => Math.abs(v) > 0.005).length; return `<tr class="sub"><td>${esc(label)}</td>${arr.map((v, i) => cell(v, t, c, i)).join('')}<td class="sum">${money(s)}</td><td>${n ? money(s / n) : '–'}</td></tr>`; };
   const avg = (a, basis) => { const b = basis || a, k = a.filter((v, i) => Math.abs(b[i]) > 0.005).length; return `<td>${k ? money(a.reduce((s, v) => s + v, 0) / k) : '–'}</td>`; };
-  const known = new Set(EXP_GROUPS.flatMap(([, l]) => l.map(x => x[0])).concat(['food_unsplit', 'unsorted']));
+  const known = new Set(EXP_GROUPS.flatMap(([, l]) => l.map(x => x[0])).concat(['food_unsplit', 'shopping_unsplit', 'unsorted']));
   const groups = EXP_GROUPS.map(([g, l]) => [g, l.map(x => x[0])]);
-  groups[1][1] = groups[1][1].concat(['food_unsplit']); groups.push(['Other / Unsorted', ['unsorted']]);
+  groups[1][1] = groups[1][1].concat(['food_unsplit']); groups.find(x => x[0] === 'Lifestyle')[1].push('shopping_unsplit'); groups.push(['Other / Unsorted', ['unsorted']]);
   let body = '';
   for (const [g, ids] of groups) {
     const have = ids.filter(c => T.x[c]); if (!have.length) continue;

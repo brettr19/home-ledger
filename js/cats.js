@@ -4,11 +4,11 @@ export const EXP_GROUPS = [
   ['Food & Drink', [['groceries','Groceries'],['dining','Dining & Snacks']]],
   ['Getting Around', [['transportation','Transportation'],['vehicle','Vehicle Costs']]],
   ['Insurance & Health', [['insurance','Insurance'],['health','Health & Wellness']]],
-  ['Lifestyle', [['travel','Travel'],['entertainment','Entertainment'],['subscriptions','Subscriptions'],['shopping','Shopping & Gifts'],['services','Services']]],
+  ['Lifestyle', [['travel','Travel'],['entertainment','Entertainment'],['subscriptions','Subscriptions'],['shopping','Shopping'],['gifts','Gifts'],['services','Services']]],
   ['People & Money', [['education','Education'],['family','Family Support'],['taxes','Taxes']]],
 ];
-export const LEGACY_EXP = { groups: { food_unsplit: 'Food & Drink', unsorted: 'Other / Unsorted' },
-  names: { food_unsplit: 'Food & Drink (before split)', unsorted: 'Cash / Venmo / PayPal (older, unsorted)' } };
+export const LEGACY_EXP = { groups: { food_unsplit: 'Food & Drink', shopping_unsplit: 'Lifestyle', unsorted: 'Other / Unsorted' },
+  names: { food_unsplit: 'Food & Drink (before split)', shopping_unsplit: 'Shopping & Gifts (before split)', unsorted: 'Cash / Venmo / PayPal (older, unsorted)' } };
 export const INCOME = [['paycheck','Paycheck'],['pension','Pension'],['supplement','FERS Supplement'],['socsec','Social Security'],
   ['interest','Interest'],['cashback','Cash Back'],['refunds','Refunds & Reimbursements'],['side','Side Income'],['other','Other']];
 export const PAY = [['card','Credit card'],['checking','Checking / debit'],['cash','Cash'],['venmo','Venmo'],['paypal','PayPal'],['other','Other']];
@@ -17,7 +17,7 @@ export const NAME = {}, GROUP = {};
 for (const [g, list] of EXP_GROUPS) for (const [id, nm] of list) { NAME[id] = nm; GROUP[id] = g; }
 for (const [id, nm] of INCOME) NAME['i:' + id] = nm;
 Object.assign(NAME, LEGACY_EXP.names); Object.assign(GROUP, LEGACY_EXP.groups);
-export const expOrder = () => [...EXP_GROUPS.flatMap(([, l]) => l.map(x => x[0])), 'food_unsplit', 'unsorted'];
+export const expOrder = () => [...EXP_GROUPS.flatMap(([, l]) => l.map(x => x[0])), 'food_unsplit', 'shopping_unsplit', 'unsorted'];
 export const catName = (type, id) => type === 'i' ? (NAME['i:' + id] || id) : (NAME[id] || id);
 export const groupOf = id => GROUP[id] || 'Other / Unsorted';
 
@@ -35,7 +35,8 @@ export const DESC = {
   travel: 'Lodging, airfare, rental cars, cruises and tours. (No need to tick Traveling here, since this category is already all travel.)',
   entertainment: 'Concerts, movies, events, games and hobbies. (Tick Traveling for things you do on a trip.)',
   subscriptions: 'Anything that renews automatically: streaming, news, apps, cloud storage, memberships.',
-  shopping: 'Clothes, household goods, online orders and gifts.',
+  shopping: 'Clothes, household goods, electronics and online orders for yourselves or the home. Presents go under Gifts.',
+  gifts: 'Presents, cards and flowers for birthdays, holidays, weddings and other occasions. Money you hand to family goes under Family Support.',
   services: 'Haircuts, lawn care, cleaning, tax preparation and other paid help.',
   education: 'Tuition and school payments.',
   family: 'Money given to family members.',
@@ -49,6 +50,7 @@ export const DESC = {
   'i:refunds': 'Refunds, returns and money paid back to you.',
   'i:side': 'Side income such as pet sitting or freelance work.',
   'i:other': 'Anything else that came in.',
+  shopping_unsplit: 'Older history entered as one Shopping & Gifts total.',
   food_unsplit: 'Older history entered as one Food & Drink total.',
   unsorted: 'Older history: cash, Venmo and PayPal payments that were never sorted. Do not use for new entries.',
 };

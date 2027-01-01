@@ -34,7 +34,21 @@ export function listTx(persons, m) {
   const out = []; for (const p of persons) for (const t of month(p, m).tx) out.push(Object.assign({ person: p }, t));
   return out.sort((a, b) => b.d.localeCompare(a.d) || (b.u || '').localeCompare(a.u || ''));
 }
-export const hist = (y, p) => { const f = files[hpath(y, p)]; return f ? f.data : null; };
+// Imported history kept Shopping and Gifts as one total; it is shown under its own older category since new entries split them.
+const histMap = new WeakMap();
+export const hist = (y, p) => {
+  const f = files[hpath(y, p)]; if (!f || !f.data) return null;
+  const d = f.data; let r = histMap.get(d);
+  if (!r) {
+    const fix = x => x && x.cat === 'shopping' ? Object.assign({}, x, { cat: 'shopping_unsplit' }) : x;
+    r = Object.assign({}, d);
+    if (d.expense && d.expense.shopping) { r.expense = Object.assign({}, d.expense); r.expense.shopping_unsplit = r.expense.shopping; delete r.expense.shopping; }
+    if (d.notes) r.notes = d.notes.map(fix);
+    if (d.onetime) r.onetime = d.onetime.map(fix);
+    histMap.set(d, r);
+  }
+  return r;
+};
 export function allTags(p) {          // most-recent first, with the category last used for each
   const seen = new Map();
   const all = []; for (const [path, f] of Object.entries(files)) if (path.startsWith('data/') && f.data.person === p) all.push(...f.data.tx);
