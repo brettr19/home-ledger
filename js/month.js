@@ -1,6 +1,6 @@
 import { catName, PAY } from './cats.js';
 import * as S from './store.js';
-import { catOptions } from './entry.js';
+import { catOptions, catTip } from './entry.js';
 import { openRecur } from './recur.js';
 import { esc, money, monthLabel, shiftMonth, parseAmt, today, toast, MON } from './ui.js';
 
@@ -48,6 +48,7 @@ export function renderMonth(root, st, act) {
   // ---- quick entry ----
   const $ = id => root.querySelector(id), tt = $('#q-t'), cc = $('#q-c'), gg = $('#q-g'), pp = $('#q-p'); let touched = false;
   const fill = () => { cc.innerHTML = '<option value="">Category…</option>' + catOptions(tt.value, ''); $('#q-tags').innerHTML = tags.filter(x => x.t === tt.value).slice(0, 300).map(x => `<option value="${esc(x.tag)}">`).join(''); touched = false; };
+  catTip(cc, () => tt.value);
   fill(); tt.addEventListener('change', fill); cc.addEventListener('change', () => { touched = true; });
   const recall = () => { const k = gg.value.trim().toLowerCase(); if (!k || touched) return; const m = tags.find(x => x.t === tt.value && x.tag.toLowerCase() === k); if (m) { cc.value = m.c; if (m.pay) pp.value = m.pay; } };
   gg.addEventListener('change', recall); gg.addEventListener('blur', recall);

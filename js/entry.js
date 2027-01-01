@@ -1,13 +1,31 @@
-import { EXP_GROUPS, INCOME, PAY, catName } from './cats.js';
+import { EXP_GROUPS, INCOME, PAY, catName, descOf } from './cats.js';
 import * as S from './store.js';
 import { esc, today, parseAmt, toast, $, monthLabel } from './ui.js';
 
 const dlg = () => $('#sheet');
 export const catOptions = (type, sel) => {
-  if (type === 'i') return INCOME.map(([id, n]) => `<option value="${id}"${id === sel ? ' selected' : ''}>${esc(n)}</option>`).join('');
-  let h = ''; for (const [g, list] of EXP_GROUPS) h += `<optgroup label="${esc(g)}">` + list.map(([id, n]) => `<option value="${id}"${id === sel ? ' selected' : ''}>${esc(n)}</option>`).join('') + '</optgroup>';
+  if (type === 'i') return INCOME.map(([id, n]) => `<option value="${id}" title="${esc(descOf('i', id))}"${id === sel ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  let h = ''; for (const [g, list] of EXP_GROUPS) h += `<optgroup label="${esc(g)}">` + list.map(([id, n]) => `<option value="${id}" title="${esc(descOf('x', id))}"${id === sel ? ' selected' : ''}>${esc(n)}</option>`).join('') + '</optgroup>';
   return h;
 };
+
+// Pop-up that explains the chosen category while the pointer is over the box or it has focus.
+export function catTip(sel, getType) {
+  let tip = document.getElementById('cattip');
+  if (!tip) { tip = document.createElement('div'); tip.id = 'cattip'; tip.hidden = true; document.body.appendChild(tip); }
+  const show = () => {
+    const txt = sel.value ? descOf(getType(), sel.value) : 'Pick a category to see what belongs in it.';
+    if (!txt) return hide();
+    const b = sel.getBoundingClientRect();
+    tip.textContent = txt; tip.hidden = false;
+    tip.style.left = Math.max(8, Math.min(b.left, innerWidth - 320)) + 'px';
+    tip.style.top = (b.bottom + 6) + 'px';
+  };
+  const hide = () => { tip.hidden = true; };
+  sel.addEventListener('mouseenter', show); sel.addEventListener('mouseleave', hide);
+  sel.addEventListener('focus', show); sel.addEventListener('blur', hide);
+  sel.addEventListener('change', show); sel.addEventListener('keyup', show);
+}
 
 // tx: existing entry (edit) or null. opts.date: default date, opts.onDone: callback(ymOfSavedEntry)
 export function openEntry(tx, opts = {}) {
@@ -37,6 +55,7 @@ export function openEntry(tx, opts = {}) {
       <button type="button" class="btn" id="e-x">Cancel</button>
     </div></form>`;
   const $a = $('#e-a', d), $c = $('#e-c', d), $g = $('#e-g', d), $p = $('#e-p', d), $err = $('#e-err', d);
+  catTip($c, () => type);
   const fill = () => {
     $c.innerHTML = '<option value="">Choose…</option>' + catOptions(type, t0.c);
     if (!catOptions(type, '').includes('value="' + t0.c + '"') && t0.c) $c.insertAdjacentHTML('beforeend', `<option value="${esc(t0.c)}" selected>${esc(catName(type, t0.c))} (older)</option>`);
