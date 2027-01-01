@@ -71,6 +71,7 @@ const T = {
     'travel budget': 'What trips cost per year in today\'s dollars. Travel in the ledger is taken out of everyday spending so it is not counted twice.',
     'medicare part b': 'The standard monthly Part B premium. The higher-income surcharge is added by the app.',
     'health insurance increase': 'How fast health and Medicare premiums rise each year. They have risen faster than prices.',
+    'cash and savings growth': 'What your savings, money market and checking accounts earn per year. It is much lower than the stock-market rate, and the interest is taxed every year. A high-yield savings account pays about 3% to 4%; plain checking pays close to nothing.',
     'taxable accounts: yearly income': 'Dividends and interest that brokerage accounts pay out. They are taxed every year whether or not you spend them.',
     'brett pays this share of travel': 'Brett\'s share of travel costs. Julie pays the rest.',
     'or split by savings': 'Shares travel in proportion to each person\'s savings.',

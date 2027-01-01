@@ -70,6 +70,7 @@ const SECTIONS = [
 <li><b>Health insurance increase</b>: FEHB and Medicare premiums have risen faster than prices for years. The default is 4.5%.</li>
 <li><b>Medicare Part B</b>: the standard monthly premium today ($202.90 in 2026). The higher-income surcharge is added on top by the app.</li>
 <li><b>Travel budget</b>: the yearly cost of trips in today's dollars, and who pays what share (a percentage box plus a button that sets it from each person's share of savings).</li>
+<li><b>Cash and savings growth</b>: the interest rate your savings, money market and checking accounts earn. It is kept separate from the investment rate because cash does not earn stock-market returns. Default 3%. The interest is taxed every year.</li>
 <li><b>Taxable accounts: yearly income</b>: dividends and interest that brokerage accounts pay out and that are taxed every year whether or not you spend them. Default 2%.</li>
 <li><b>Advanced</b>: the first year of the plan (move it forward each January), and how much of each ledger category counts as travel (groceries and dining 30%, entertainment 30%, transportation 50% by default; tune them once the Traveling flag has data).</li>
 </ul>

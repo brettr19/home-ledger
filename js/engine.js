@@ -110,7 +110,9 @@ export function project(plan) {
     const rmdB = bAl && bAge >= rmdAgeB ? rB / div(bAge) : 0, rmdJ = jAl && jAge >= rmdAgeJ ? rJ / div(jAge) : 0, rmd = rmdB + rmdJ;
     // Where the money comes from. Default order is cash, taxable, TSP/IRA, Roth (or the order you pick); amounts you choose for a
     // specific year are taken first; any shortfall is filled in order; required minimums are always taken from TSP/IRA.
-    const avail = { cash: prev.cash * (1 + ret), taxable: prev.taxable * (1 + ret), taxdef: gB + gJ, roth: prev.roth * (1 + ret) };
+    // Savings and money market accounts earn a savings rate, not the stock-market return (the old workbook used one rate for everything).
+    const rc = wb ? ret : (g.cashGrowth == null || g.cashGrowth === '' ? 0.03 : +g.cashGrowth);
+    const avail = { cash: prev.cash * (1 + rc), taxable: prev.taxable * (1 + ret), taxdef: gB + gJ, roth: prev.roth * (1 + ret) };
     const dcfg = (only && g.draw && g.draw[only]) || {}, ord0 = dcfg.order || g.drawOrder, order = ord0 && ord0.length === 4 ? ord0 : ['cash', 'taxable', 'taxdef', 'roth'], fillRate = only ? (Number(dcfg.fillRate) || (dcfg.fill ? 0.22 : 0)) : (g.fillRothBracket ? 0.22 : 0), want = only ? ((plan.drawPlan || {})[only] || {})[A] : null, dr = { cash: 0, taxable: 0, taxdef: 0, roth: 0 };
     if (want) for (const k of order) dr[k] = Math.min(avail[k], Math.max(0, Number(want[k]) || 0));
     // optional strategy: in the years before required withdrawals begin, draw (convert) from TSP/IRA up to the top of the 22% bracket; the extra goes into Roth
@@ -121,10 +123,10 @@ export function project(plan) {
     dr.taxdef = Math.max(dr.taxdef, Math.min(avail.taxdef, rmd));
     const dCash = dr.cash, dTax = dr.taxable, dTD = dr.taxdef, dRoth = dr.roth, redeposit = Math.max(0, dCash + dTax + dTD + dRoth - gap), cOrd = inWin ? baseOrdinary(plan, { bPen, bSupp, bSS, jPen, jSS, salary: salNet, wages: salGross }) : 0, stR = { bPen, bSupp, bSS, jPen, jSS, salary: salNet, wages: salGross }, cTax = inWin && redeposit > 0 ? federalTax(plan, A, S.infl, cOrd + dTD) - federalTax(plan, A, S.infl, cOrd + dTD - redeposit) + (wb ? 0 : stateTax(plan, A, S.infl, stR, dTD) - stateTax(plan, A, S.infl, stR, dTD - redeposit)) : 0, toRoth = inWin ? redeposit - cTax : 0;
     // federal tax on what comes out of TSP / IRA (the part not already paid out of a conversion), paid from taxable, then cash, then Roth
-    const yInc = (g.taxableYield == null ? 0.02 : +g.taxableYield) * prev.taxable;   // dividends and interest the taxable accounts pay each year
+    const yInc = (g.taxableYield == null ? 0.02 : +g.taxableYield) * prev.taxable + (wb ? 0 : rc * prev.cash);   // dividends and interest the taxable accounts pay each year, plus interest on cash (both taxed every year)
     const wTax = wb || !(salGross > 0) ? 0 : (() => { const b0 = baseOrdinary(plan, { bPen, bSupp, bSS, jPen, jSS, salary: salNet, wages: salGross }) + dTD - (inWin ? redeposit : 0); return federalTax(plan, A, S.infl, b0) - federalTax(plan, A, S.infl, Math.max(0, b0 - salGross)) + ((g.stateTaxRate == null ? 0.047 : +g.stateTaxRate) + 0.141) * salGross; })();   // tax on side income nobody withheld: income tax, Missouri, and self-employment tax
     const bOrd = wb || g.taxDraws === false ? 0 : baseOrdinary(plan, { bPen, bSupp, bSS, jPen, jSS, salary: salNet, wages: salGross }), oTax = wb || g.taxDraws === false ? 0 : Math.max(0, federalTax(plan, A, S.infl, bOrd + dTD - (inWin ? redeposit : 0), 0.4 * dTax + yInc) - federalTax(plan, A, S.infl, bOrd)) + (wb || g.taxDraws === false ? 0 : stateTax(plan, A, S.infl, stR, dTD - (inWin ? redeposit : 0)) + (g.stateTaxRate == null ? 0.047 : +g.stateTaxRate) * yInc) + wTax;   // includes tax on the growth part of taxable-account sales, and Missouri tax
-    const c0 = prev.cash * (1 + ret) - dCash, t0 = prev.taxable * (1 + ret) - dTax + surplus + (inWin ? 0 : redeposit), r0 = prev.roth * (1 + ret) - dRoth + toRoth;
+    const c0 = prev.cash * (1 + rc) - dCash, t0 = prev.taxable * (1 + ret) - dTax + surplus + (inWin ? 0 : redeposit), r0 = prev.roth * (1 + ret) - dRoth + toRoth;
     const pT = Math.min(oTax, Math.max(0, t0)), pC = Math.min(oTax - pT, Math.max(0, c0)), pR = Math.min(oTax - pT - pC, Math.max(0, r0)), taxLeft = oTax - pT - pC - pR;
     const tg = 1 - 0.24, taxX = taxLeft > 0 ? Math.min(Math.max(0, avail.taxdef - dTD), taxLeft / tg) : 0, unpaid = Math.max(0, taxLeft - taxX * tg);   // if cash, taxable and Roth are used up, the tax is paid out of TSP / IRA (grossed up)
 
