@@ -8,6 +8,7 @@ import { renderSSMedicare } from './retire.js';
 import { renderGuide } from './guide.js';
 import { renderReconcile } from './recon.js';
 import { installTips } from './tips.js';
+import { BUILT } from './version.js';
 import { renderInputs } from './inputs.js';
 import { renderWithdrawals } from './withdrawals.js';
 import { openEntry } from './entry.js';
@@ -92,6 +93,7 @@ const afterSync = () => { const a = document.activeElement; if (['#q-a', '#q-g',
 if (!S.isSetup()) st.tab = 'settings';
 render();
 installTips($('#view'), () => st.tab);
+{ const d = new Date(BUILT); $('#ver').textContent = isNaN(d) ? '' : 'Updated ' + d.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }); $('#ver').title = 'When the app software was last updated'; }
 if (S.isSetup()) S.sync().then(() => afterSync()).catch(() => render());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.isSetup()) { const l = S.lastSync(); if (!l || Date.now() - Date.parse(l) > 60000) S.sync().then(afterSync).catch(() => {}); } });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -105,7 +105,9 @@ export function project(plan) {
     const totalExp = act.expenses != null && act.expenses !== '' ? Number(act.expenses) : living + travel + medB + planned;
     const gap = Math.max(0, totalExp - income), surplus = Math.max(0, income - totalExp);
     const gB = prev.tdB * (1 + ret), gJ = prev.tdJ * (1 + ret), div = a => RMD_TABLE[Math.min(Math.max(a, 73), 95)];
-    const rmdB = bAl && bAge >= rmdAgeB ? gB / div(bAge) : 0, rmdJ = jAl && jAge >= rmdAgeJ ? gJ / div(jAge) : 0, rmd = rmdB + rmdJ;
+    // The IRS divides the balance at the end of the PREVIOUS year by the age factor (the old workbook used the balance after this year's growth, which overstates it).
+    const rB = wb ? gB : prev.tdB, rJ = wb ? gJ : prev.tdJ;
+    const rmdB = bAl && bAge >= rmdAgeB ? rB / div(bAge) : 0, rmdJ = jAl && jAge >= rmdAgeJ ? rJ / div(jAge) : 0, rmd = rmdB + rmdJ;
     // Where the money comes from. Default order is cash, taxable, TSP/IRA, Roth (or the order you pick); amounts you choose for a
     // specific year are taken first; any shortfall is filled in order; required minimums are always taken from TSP/IRA.
     const avail = { cash: prev.cash * (1 + ret), taxable: prev.taxable * (1 + ret), taxdef: gB + gJ, roth: prev.roth * (1 + ret) };
