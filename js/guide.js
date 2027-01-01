@@ -47,6 +47,18 @@ const SECTIONS = [
 <p>The Plan needs one number for everyday spending: what you spend in a normal month excluding travel. Setting <b>Plan everyday spending from: the ledger</b> makes the app take that number from your real entries. It waits for 12 full months from the start month you choose, so yearly bills (insurance, property tax, car registration) are counted once, and months from before your retired life began are ignored. Until then it uses the number you typed. On Plan inputs, the card <i>How everyday spending is worked out</i> shows the months, the categories and the travel share removed.</p>
 `],
 
+['reconcile', 'Reconciling each month', `
+<p>Reconciling means checking that the ledger agrees with what each account's statement says. Do it once a month, after the statements are out. It catches a forgotten purchase, a typo or a double entry while you still remember what it was.</p>
+<ol>
+<li>Open <b>Reconcile</b> in the Ledger group and choose the month. Each account (credit card, checking, Apple Cash, Venmo, PayPal) has its own card. Switch between Brett and Julie at the top; you can only change your own.</li>
+<li>Open an account. Enter the statement's <b>total spent</b>, and <b>money in</b> if it has any (refunds, rewards, deposits).</li>
+<li>The app shows whether it matches the ledger, or by how much it is off.</li>
+<li>If it is off, tick each entry as you find it on the statement. The note beneath shows how much is still unticked. When that equals the difference, the unticked entries are the ones to look at: a typo, a duplicate, or a missing one.</li>
+<li>When it balances, press <b>Mark reconciled</b>.</li>
+</ol>
+<p><b>Leave out:</b> paying a credit card bill, and moving money between your own accounts. The ledger does not record them, so they should not be in the statement totals you type. For checking, type the total of what was spent, not the card payments or transfers. Months imported from the old spreadsheet have no individual entries, so there is nothing to reconcile there.</p>
+`],
+
 ['inputs', 'Plan inputs, section by section', `
 <p>Every card can be folded with a click on its title, and so can each section of the Brett and Julie table.</p>
 <h4>Yearly checklist</h4>

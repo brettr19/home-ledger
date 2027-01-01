@@ -6,6 +6,7 @@ import { renderSettings } from './settings.js';
 import { renderDashboard, renderProjection, renderRoth } from './planner.js';
 import { renderSSMedicare } from './retire.js';
 import { renderGuide } from './guide.js';
+import { renderReconcile } from './recon.js';
 import { installTips } from './tips.js';
 import { renderInputs } from './inputs.js';
 import { renderWithdrawals } from './withdrawals.js';
@@ -17,11 +18,11 @@ const cfg0 = S.getCfg();
 const st = { tab: 'month', who: 'household', ym: curMonth(), cat: null, q: '', year: +curMonth().slice(0, 4), incOne: false, cols: { inc: false, exp: false, draw: false, bal: true }, refresh: () => render() };
 if (!cfg0.person) cfg0.person = 'brett';
 let lastYear = null;
-const NAV = [['Ledger', null], ['Month', 'month', 'Every entry, one month at a time'], ['Year', 'year', 'Category totals by month'], ['By payee', 'payee', 'Where the money goes, store by store and bill by bill'],
+const NAV = [['Ledger', null], ['Month', 'month', 'Every entry, one month at a time'], ['Year', 'year', 'Category totals by month'], ['By payee', 'payee', 'Where the money goes, store by store and bill by bill'], ['Reconcile', 'reconcile', 'Check each account against its statement'],
   ['Plan', null], ['Dashboard', 'dashboard', 'Each year: what comes in, where the rest comes from, and where the plan is headed'], ['Plan inputs', 'inputs', 'The numbers behind the plan'], ['Year by year', 'projection', 'Income, spending and balances for every year'], ['Withdrawals', 'withdrawals', 'When to take money out, required minimums and a log of what you took'], ['Social Security & Medicare', 'ss', 'When to claim Social Security, when to start Medicare Part B'], ['Roth conversions', 'roth', 'Room to convert at a lower tax rate'],
   ['Help', null], ['User guide', 'guide', 'How to use the app and what a FERS retiree needs to know'],
   ['Settings', null], ['Settings', 'settings', 'Who is using this computer and the GitHub connection']];
-const PLAN_TABS = ['dashboard', 'projection', 'ss', 'roth', 'inputs', 'withdrawals'], PERSON_TABS = ['dashboard', 'projection', 'withdrawals', 'roth', 'ss'], LEDGER_TABS = ['month', 'year', 'payee'];
+const PLAN_TABS = ['dashboard', 'projection', 'ss', 'roth', 'inputs', 'withdrawals'], PERSON_TABS = ['dashboard', 'projection', 'withdrawals', 'roth', 'ss', 'reconcile'], LEDGER_TABS = ['month', 'year', 'payee'];
 
 function chip() {
   const s = S.getStatus(), el = $('#chip');
@@ -48,6 +49,7 @@ function render() {
   else if (st.tab === 'roth') renderRoth(root, st, act);
   else if (st.tab === 'month') renderMonth(root, st, act);
   else if (st.tab === 'payee') renderPayee(root, st, act);
+  else if (st.tab === 'reconcile') renderReconcile(root, st, act);
   else if (st.tab === 'year') lastYear = renderYear(root, st, act);
   else renderSettings(root, st, act);
   if (banner) root.insertAdjacentHTML('afterbegin', banner);

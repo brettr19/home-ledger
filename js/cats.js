@@ -11,7 +11,7 @@ export const LEGACY_EXP = { groups: { food_unsplit: 'Food & Drink', shopping_uns
   names: { food_unsplit: 'Food & Drink (before split)', shopping_unsplit: 'Shopping & Gifts (before split)', unsorted: 'Cash / Venmo / PayPal (older, unsorted)' } };
 export const INCOME = [['paycheck','Paycheck'],['pension','Pension'],['supplement','FERS Supplement'],['socsec','Social Security'],
   ['interest','Interest'],['cashback','Cash Back'],['refunds','Refunds & Reimbursements'],['side','Side Income'],['other','Other']];
-export const PAY = [['card','Credit card'],['checking','Checking / debit'],['cash','Cash'],['venmo','Venmo'],['paypal','PayPal'],['other','Other']];
+export const PAY = [['card','Credit card'],['checking','Checking / debit'],['cash','Cash'],['applecash','Apple Cash'],['venmo','Venmo'],['paypal','PayPal'],['other','Other']];
 
 export const NAME = {}, GROUP = {};
 for (const [g, list] of EXP_GROUPS) for (const [id, nm] of list) { NAME[id] = nm; GROUP[id] = g; }

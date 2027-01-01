@@ -211,6 +211,13 @@ const T = {
     'sync now': 'Sends your changes and fetches anyone else\'s.',
   },
 };
+T.reconcile = {
+  'statement total spent': 'The total purchases or payments on the statement for this month. Leave out card payments and transfers between your own accounts.',
+  'statement money in': 'Refunds, rewards or deposits on the statement. Income you entered in the ledger counts here.',
+  'mark reconciled': 'Marks this account as checked for the month. You can reopen it if you need to change something.',
+  'reopen this month': 'Removes the reconciled mark so you can keep working on it.',
+  'date': 'The entry date in the ledger.', 'payee or bill': 'Who the entry was paid to.', 'category': 'The ledger category.', 'amount': 'The amount in the ledger.',
+};
 T.year = T.payee = {};
 
 // Labels that change with the data.
