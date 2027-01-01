@@ -155,3 +155,5 @@ td.stale small{display:block;color:var(--warn);font-size:11.5px}td.stale input{b
 .rc-t td,.rc-t th{padding:5px 8px}.rc-t tr.dim td{opacity:.55}.rc-b{display:flex;gap:12px;align-items:center;margin-top:10px}.badge.ok{background:#dff1e6;color:#1d6b46}
 .rc>summary h3{flex:1;text-align:left;margin-left:8px}.rc-t th,.rc-t td{text-align:left}.rc-t th.num,.rc-t td.num{text-align:right}.rc-t td small{display:block;color:var(--mute)}.rc-in label small{color:var(--mute)}
 .grip{width:22px;text-align:center;color:var(--mute);cursor:grab;user-select:none;font-size:16px}.grip:active{cursor:grabbing}tr.dragging{opacity:.4}tr.dropat td{box-shadow:inset 0 2px 0 var(--accent,#2f5d4e)}
+.acc th,.acc td{padding-left:6px;padding-right:6px}.acc td.grip,.acc th:first-child{width:16px;padding-left:2px;padding-right:2px}.acc td:nth-child(3){width:100%}.acc td:nth-child(3) input{min-width:110px}.card:has(.acc){overflow-x:auto}
+.acc td:nth-child(3) input{min-width:84px}

@@ -259,7 +259,7 @@ export function installTips(view, getTab) {
   tip = document.getElementById('cattip');
   if (!tip) { tip = document.createElement('div'); tip.id = 'cattip'; tip.hidden = true; document.body.appendChild(tip); }
   let timer = 0;
-  const run = () => { clearTimeout(timer); timer = setTimeout(() => decorate(view), 30); };
+  const run = () => { tip.hidden = true; clearTimeout(timer); timer = setTimeout(() => decorate(view), 30); };
   new MutationObserver(run).observe(view, { childList: true, subtree: true });
   view.addEventListener('mouseover', ev => { const el = ev.target.closest && ev.target.closest('[data-tip]'); if (el) place(el); });
   view.addEventListener('mouseout', ev => { const el = ev.target.closest && ev.target.closest('[data-tip]'); if (el && !el.contains(ev.relatedTarget)) tip.hidden = true; });
