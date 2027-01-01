@@ -29,6 +29,7 @@ const SECTIONS = [
 <li><b>Plan</b>: <i>Dashboard</i>, <i>Plan inputs</i>, <i>Year by year</i>, <i>Withdrawals</i>, <i>Social Security &amp; Medicare</i>, <i>Roth conversions</i>. These have a <b>Brett | Julie</b> switch only, because retirement plans are separate. Whatever you change in Plan inputs shows up on every other screen immediately.</li>
 <li><b>Settings</b>: who is using this computer, and the GitHub connection.</li>
 </ul>
+<p><b>Hover notes.</b> Words with a dotted underline (labels, column headings, section titles and buttons) show a short explanation when you point at them. The Category box and the One-time and Traveling boxes do too. If a term is unfamiliar, hover over it first.</p>
 <p>This guide is in the left menu under <b>Help</b>. Use the Print button at the top of it if you would like paper.</p>
 `],
 
