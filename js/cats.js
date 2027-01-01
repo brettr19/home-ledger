@@ -5,7 +5,7 @@ export const EXP_GROUPS = [
   ['Getting Around', [['transportation','Transportation'],['vehicle','Vehicle Costs']]],
   ['Insurance & Health', [['insurance','Insurance'],['health','Health & Wellness']]],
   ['Lifestyle', [['travel','Travel'],['entertainment','Entertainment'],['subscriptions','Subscriptions'],['shopping','Shopping'],['gifts','Gifts'],['services','Services']]],
-  ['People & Money', [['education','Education'],['family','Family Support'],['taxes','Taxes']]],
+  ['People & Money', [['education','Education'],['family','Family Support'],['taxes','Federal/State Taxes (due Apr. 15th)']]],
 ];
 export const LEGACY_EXP = { groups: { food_unsplit: 'Food & Drink', shopping_unsplit: 'Lifestyle', unsorted: 'Other / Unsorted' },
   names: { food_unsplit: 'Food & Drink (before split)', shopping_unsplit: 'Shopping & Gifts (before split)', unsorted: 'Cash / Venmo / PayPal (older, unsorted)' } };
@@ -23,24 +23,24 @@ export const groupOf = id => GROUP[id] || 'Other / Unsorted';
 
 // What belongs in each category. Shown as a pop-up when choosing a category.
 export const DESC = {
-  housing: 'Rent or mortgage, HOA, real estate tax, homeowner\'s insurance, mortgage life insurance, repairs and maintenance.',
+  housing: 'Rent or mortgage, HOA, real estate tax, homeowner\'s insurance, repairs and maintenance, pest control.',
   utilities: 'Electric, gas, water and sewer, trash, solar or wind programs.',
   phone_internet: 'Cell phone plans and home internet.',
   groceries: 'Food from the store. (Tick Traveling for groceries bought on a trip.)',
   dining: 'Restaurants, coffee, takeout and snacks. (Tick Traveling for meals on a trip.)',
   transportation: 'Gas, charging, tolls, parking, rideshare, transit, car washes. (Tick Traveling for fuel, Supercharging, tolls and parking on a trip.)',
   vehicle: 'Car payment, car insurance, registration, repairs, tires, inspections, and Missouri personal property tax on cars, boats, motorcycles and similar.',
-  insurance: 'Older history only. New life insurance entries go under Housing (mortgage life) or the category they belong to.',
+  insurance: 'Life insurance and other insurance that is not for the car or the home.',
   health: 'Doctor, pharmacy, dental, vision, gym.',
   travel: 'Lodging, airfare, rental cars, cruises and tours. (No need to tick Traveling here, since this category is already all travel.)',
   entertainment: 'Concerts, movies, events, games and hobbies. (Tick Traveling for things you do on a trip.)',
   subscriptions: 'Anything that renews automatically: streaming, news, apps, cloud storage, memberships.',
   shopping: 'Clothes, household goods, electronics and online orders for yourselves or the home. Presents go under Gifts.',
   gifts: 'Presents, cards and flowers for birthdays, holidays, weddings and other occasions. Money you hand to family goes under Family Support.',
-  services: 'Haircuts, lawn care, cleaning, tax preparation and other paid help.',
+  services: 'Haircuts, lawn care, tax preparation and other paid help.',
   education: 'Tuition and school payments.',
-  family: 'Money given to family members.',
-  taxes: 'Estimated payments and tax due at filing.',
+  family: 'Money given to family members. (Not gifts.)',
+  taxes: 'Federal and state income tax paid with your return or as estimated payments. Other taxes go in their own categories.',
   'i:paycheck': 'Take-home pay from a job.',
   'i:pension': 'Monthly annuity deposits.',
   'i:supplement': 'FERS supplement payments.',

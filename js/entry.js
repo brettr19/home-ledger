@@ -5,7 +5,7 @@ import { esc, today, parseAmt, toast, $, monthLabel } from './ui.js';
 const dlg = () => $('#sheet');
 export const catOptions = (type, sel) => {
   if (type === 'i') return INCOME.map(([id, n]) => `<option value="${id}" title="${esc(descOf('i', id))}"${id === sel ? ' selected' : ''}>${esc(n)}</option>`).join('');
-  let h = ''; for (const [g, list0] of EXP_GROUPS) { const list = list0.filter(x => x[0] !== 'insurance' || sel === 'insurance'); if (list.length) h += `<optgroup label="${esc(g)}">` + list.map(([id, n]) => `<option value="${id}" title="${esc(descOf('x', id))}"${id === sel ? ' selected' : ''}>${esc(n)}</option>`).join('') + '</optgroup>'; }
+  let h = ''; for (const [g, list0] of EXP_GROUPS) { const list = list0; if (list.length) h += `<optgroup label="${esc(g)}">` + list.map(([id, n]) => `<option value="${id}" title="${esc(descOf('x', id))}"${id === sel ? ' selected' : ''}>${esc(n)}</option>`).join('') + '</optgroup>'; }
   return h;
 };
 
