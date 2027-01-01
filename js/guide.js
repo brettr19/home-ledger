@@ -85,6 +85,7 @@ const SECTIONS = [
 </ul>
 <h4>Accounts</h4>
 <p>Each account has an owner, type (cash, taxable brokerage, tax-deferred such as TSP traditional or IRA, or Roth), a balance and the date the balance was true. For a TSP, enter the whole balance as tax-deferred and put the Roth part in its Roth box; the app tracks it as a separate pot. <b>Update balances at least once a year</b>; the plan treats them as the start of the plan year.</p>
+<p><b>Growth rate</b> (optional, per account): leave it blank and the account uses the plan's rate for its kind (cash, taxable, tax-deferred or Roth). Fill in a yearly percent for an account that earns something different, such as an annuity or a particular savings account. A filled-in rate is fixed: it does not drop at the switch age and the market-crash tests do not touch it. When several accounts of the same kind have different rates, the plan blends them by balance at the start.</p>
 <h4>Wages and side income</h4>
 <p>Pay you still earn, a job in retirement, or side income such as pet sitting. Tick <i>Tax taken out</i> for a paycheck and enter the take-home amount. Leave it unticked for self-employed income and enter what you earn before tax; the plan then pays federal, Missouri and self-employment tax on it. Give it a start month and an end month or leave the end empty. Amounts rise with inflation.</p>
 <h4>One-time costs you are planning</h4>
