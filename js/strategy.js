@@ -39,7 +39,7 @@ export function strategyCard(plan0, who, act) {
   const why = best === base ? 'The simplest approach comes out on top for these numbers.' : `${best.fill ? `Converting some TSP / IRA money to Roth each year before required withdrawals begin brings the biggest required withdrawal down from ${money(base.peakRmd)} to ${money(best.peakRmd)}, and ` : ''}leaves about <b>${money(best.afterTax - base.afterTax)} more after tax</b> by ${endY} than the simple order (estimated federal tax over the plan: ${money(best.tax)} versus ${money(base.tax)}).`;
   const html = `<div class="card"><h3>Recommended order of withdrawals for ${nm}</h3>
     <p style="font-size:15.5px;margin:4px 0 8px"><b>${esc(labelOf(best))}.</b></p><p>${why}</p>
-    <p class="note">${nextRow.year}: this strategy takes ${money(nextRow.dCash)} from cash, ${money(nextRow.dTax)} from taxable accounts, ${money(nextRow.dTD)} from TSP / IRA${nextRow.conv > 0.5 ? ` (${money(nextRow.conv)} of it moved into Roth)` : ''}, and ${money(nextRow.dRoth)} from Roth.</p>
+    <p class="note">${nextRow.year}: this strategy takes ${money(nextRow.dCash)} from cash, ${money(nextRow.dTax)} from taxable accounts, ${money(nextRow.dTD)} from TSP / IRA${nextRow.conv > 0.5 ? ` (${money(nextRow.conv)} of it moved into Roth, with ${money(nextRow.convTax)} of tax paid from cash or other savings)` : ''}, and ${money(nextRow.dRoth)} from Roth.</p>
     <div class="btns">${cur === best ? '<span class="badge" style="margin:0">This is the strategy the plan is using now</span>' : '<button class="btn pri" id="use-strat" type="button">Use this strategy</button>'}</div>
     <details style="margin-top:10px"><summary>Compare all ${cands.length} strategies</summary><div class="wrap" style="margin-top:8px;max-height:none"><table class="tbl"><thead><tr><th>Strategy</th><th>Keeps after tax</th><th>Federal tax over the plan (est.)</th><th>Biggest required withdrawal</th><th>Moved to Roth</th><th>Lowest balance</th></tr></thead><tbody>
     ${cands.map(c => `<tr class="${c === best ? 'hl' : ''}"><td style="text-align:left;white-space:normal;min-width:300px">${esc(labelOf(c))}${c === cur ? ' <span class="badge">in use</span>' : ''}</td><td class="sum">${money(c.afterTax)}</td><td>${money(c.tax)}</td><td>${money(c.peakRmd)}</td><td>${c.conv > 0.5 ? money(c.conv) : '–'}</td><td>${money(c.min)}${c.unfunded > 1 ? ' <span class="bad">short</span>' : ''}</td></tr>`).join('')}</tbody></table></div></details>
@@ -51,16 +51,18 @@ export function strategyCard(plan0, who, act) {
 // Year by year: should this person convert TSP / IRA money to Roth, and how much?
 // Compares the tax rate paid on the next dollar this year with the rate those dollars would face later as required withdrawals.
 export function conversionYears(plan0, who) {
-  const p = JSON.parse(JSON.stringify(plan0)); p.only = who; p.drawPlan = {}; p.global.draw = { [who]: { order: settingOf(plan0, who).order, fillRate: 0 } };
-  const rows = project(p), infl = scenarioOf(p).infl, per = p[who], bY = +String(per.dob).slice(0, 4), first = +String(per.retDate).slice(0, 4) + 1;
+  const mk = fill => { const p = JSON.parse(JSON.stringify(plan0)); p.only = who; p.drawPlan = {}; p.global.draw = { [who]: { order: settingOf(plan0, who).order, fillRate: fill } }; return { p, rows: project(p) }; };
+  const a = mk(0), p0 = a.p, infl = scenarioOf(p0).infl, per = p0[who], bY = +String(per.dob).slice(0, 4), first = +String(per.retDate).slice(0, 4) + 1;
   const rmdAge = per.rmdAge || 75, last = bY + rmdAge - 1;
-  const ord = r => baseOrdinary(p, r) + r.dTD;
-  const peak = rows.reduce((m, r) => r.rmd > m.rmd ? r : m, rows[0]);
-  const later = peak.rmd > 0.5 ? marginalRate(p, peak.year, infl, ord(peak)) : 0, laterYear = peak.year;
-  const out = rows.filter(r => r.year >= first && r.year <= last && r.year >= firstPlanYear()).map(r => {
-    const rate = BRACKET_RATES.filter(x => x <= later - 0.03 + 1e-9).pop() || 0, o = ord(r), cap = rate ? capForRate(p, r.year, infl, rate) : 0, now = marginalRate(p, r.year, infl, o), bal = r.taxdef;
-    const room = Math.max(0, Math.min(cap - o, bal)), go = rate > 0 && room > 500 && now <= rate;   // a gap of less than 3 points isn't worth the risks (Medicare premiums, tax law changes)
-    const tax = go ? federalTax(p, r.year, infl, o + room) - federalTax(p, r.year, infl, o) + stateTax(p, r.year, infl, r, r.dTD + room) - stateTax(p, r.year, infl, r, r.dTD) : 0;
+  const ord0 = r => baseOrdinary(p0, r) + r.dTD;
+  const peak = a.rows.reduce((m, r) => r.rmd > m.rmd ? r : m, a.rows[0]);
+  const later = peak.rmd > 0.5 ? marginalRate(p0, peak.year, infl, ord0(peak)) : 0, laterYear = peak.year;
+  const rate = BRACKET_RATES.filter(x => x <= later - 0.03 + 1e-9).pop() || 0;
+  // the table describes the plan run the way you would follow it: the recommended bracket filled every year, tax paid from cash, so cash runs out sooner and later years shift
+  const b = rate ? mk(rate) : a, p = b.p;
+  const out = b.rows.filter(r => r.year >= first && r.year <= last && r.year >= firstPlanYear()).map(r => {
+    const conv = r.conv || 0, o = baseOrdinary(p, r) + r.dTD - conv, cap = rate ? capForRate(p, r.year, infl, rate) : 0, now = marginalRate(p, r.year, infl, o), bal = r.taxdef + conv;
+    const room = conv, go = rate > 0 && conv > 500 && now <= rate, tax = go ? r.convTax : 0;   // a gap of less than 3 points isn't worth the risks (Medicare premiums, tax law changes)
     let why;
     if (bal < 500) why = 'No TSP / IRA money left to convert';
     else if (!(later > 0)) why = 'No required withdrawals expected, so there is nothing to get ahead of';
