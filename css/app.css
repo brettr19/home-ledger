@@ -162,3 +162,5 @@ td.stale small{display:block;color:var(--warn);font-size:11.5px}td.stale input{b
 .g21{grid-template-columns:minmax(0,1fr) 340px}.acc select[data-f=type]{width:112px}.acc select[data-f=owner]{width:66px;padding-left:6px;padding-right:2px}
 
 .nw{display:flex;flex-direction:column;align-items:flex-end;line-height:1.15;padding:4px 14px;border-right:1px solid var(--line,#ddd)}.nw span{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}.nw b{font-size:20px;font-variant-numeric:tabular-nums}
+.tbl th.gl,.tbl td.gl{border-left:2px solid var(--mute)}.tbl th.gr,.tbl td.gr{border-right:2px solid var(--mute)}
+.card>details.fold>summary .badge{margin-left:8px;font-weight:600}

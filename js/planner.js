@@ -90,17 +90,22 @@ export function renderDashboard(root, st, act) {
     </div>
   </div>`;
   const hc = healthCheck(plan0, who), bad = hc.filter(h => h[0] === 'bad').length, warn = hc.filter(h => h[0] === 'warn').length, stress = stressTests(plan0, who);
-  root.querySelector('#hc').innerHTML = `<div class="card"><h3>Is the plan resting on real numbers? <span class="badge">${bad ? bad + ' to fix' : warn ? warn + ' to check' : 'all good'}</span></h3><details${bad || warn ? ' open' : ''}><summary>${nm}'s plan health check</summary><table class="tbl" style="margin-top:8px"><tbody>
+  const short = stress.filter(x => x.short).length;
+  const fold = (key, head, body) => `<div class="card"><details class="fold" data-dk="${key}"${DASHOPEN[key] ? ' open' : ''}><summary><h3>${head}</h3></summary>${body}</details></div>`;
+  root.querySelector('#hc').innerHTML = fold('hc', `Is the plan resting on real numbers? <span class="badge">${bad ? bad + ' to fix' : warn ? warn + ' to check' : 'all good'}</span>`, `<table class="tbl" style="margin-top:8px"><tbody>
     ${hc.map(h => `<tr><td style="width:24px">${h[0] === 'ok' ? '<span class="good">✓</span>' : h[0] === 'bad' ? '<span class="bad">✗</span>' : '<span style="color:#b7791f">!</span>'}</td><td style="text-align:left;white-space:normal">${esc(h[1])}${h[2] === 'startyear' ? ' <button class="btn pri" type="button" id="fixyear">Start the plan in ' + (plan0.global.startYear + 1) + '</button>' : ''}</td></tr>`).join('')}</tbody></table>
-    <p class="note" style="margin-top:8px"><b>Not in the plan at all:</b> state income tax, Medicare income surcharges (IRMAA), tax on interest and dividends from taxable accounts, long-term care costs, and costs of helping family. A cushion for these is wise.</p></details>
-    <h3 style="margin-top:14px">Stress tests</h3><table class="tbl"><thead><tr><th>If this happens</th><th>Lowest balance</th><th>In ${stress[0].endYear}</th><th style="text-align:left">Result</th></tr></thead><tbody>
+    <p class="note" style="margin-top:8px"><b>Not in the plan at all:</b> state income tax, Medicare income surcharges (IRMAA), tax on interest and dividends from taxable accounts, long-term care costs, and costs of helping family. A cushion for these is wise.</p>`)
+    + fold('st', `Stress tests <span class="badge">${short ? short + ' of ' + stress.length + ' run short' : 'all hold up'}</span>`, `<table class="tbl" style="margin-top:8px"><thead><tr><th>If this happens</th><th>Lowest balance</th><th>In ${stress[0].endYear}</th><th style="text-align:left">Result</th></tr></thead><tbody>
     ${stress.map(s => `<tr><td style="text-align:left;white-space:normal">${esc(s.name)}</td><td>${money(s.min)}</td><td>${money(s.ending)}</td><td style="text-align:left;white-space:normal" class="${s.short ? 'bad' : 'good'}">${s.short ? 'Runs short in ' + s.short + ' at age ' + s.age : 'Holds up'}</td></tr>`).join('')}</tbody></table>
-    <p class="note">The same plan with things going wrong. A plan you can count on holds up in the first few rows.</p></div>`;
+    <p class="note">The same plan with things going wrong. A plan you can count on holds up in the first few rows.</p>`);
+  root.querySelectorAll('#hc details[data-dk]').forEach(d => d.addEventListener('toggle', () => { DASHOPEN[d.dataset.dk] = d.open; try { sessionStorage.setItem('hl-dash', JSON.stringify(DASHOPEN)); } catch (e) { /* fine */ } }));
   const fy = root.querySelector('#fixyear'); if (fy) fy.addEventListener('click', () => { const p = S.getPlan(); p.global.startYear += 1; S.savePlan(p); toast('The plan now starts in ' + p.global.startYear); act('refresh'); });
   renderIncomeChart(root.querySelector('#dc'), st, act);
   const sc2 = strategyCard(plan0, who, act); root.querySelector('#sc').innerHTML = sc2.html; sc2.bind(root);
 }
 
+// which dashboard cards are open; they start folded so the chart is the first thing you see, and the choice is remembered for the visit
+const DASHOPEN = (() => { try { return JSON.parse(sessionStorage.getItem('hl-dash') || '{}'); } catch (e) { return {}; } })();
 const GROUPS = [['inc', 'Income'], ['exp', 'Spending'], ['draw', 'Where withdrawals come from'], ['bal', 'Account balances']];
 export function renderProjection(root, st) {
   const plan0 = S.getPlan(); if (!plan0) { root.innerHTML = noPlan(); return; }
@@ -115,9 +120,10 @@ export function renderProjection(root, st) {
   add('draw', [['From cash', r => m(r.dCash)], ['From taxable', r => m(r.dTax)], ['From TSP/IRA', r => m(r.dTD)], ['From Roth', r => m(r.dRoth)]]);
   add('bal', [['Cash', r => m(r.cash)], ['Taxable', r => m(r.taxable)], ['TSP / IRA', r => m(r.taxdef)], ['Roth', r => m(r.roth)]]);
   cols.push(['Total', r => `<b>${money(r.total)}</b>`, 's'], ['Unfunded', r => (r.unfunded > 0.5 ? `<span class="bad">${money(r.unfunded)}</span>` : '<span class="mute">·</span>')]);
+  const grp = x => x && x[2] && x[2] !== 's' ? x[2] : '', cls = (x, i) => [x[2] === 's' ? 'sum' : '', grp(x) && grp(cols[i - 1]) !== grp(x) ? 'gl' : '', grp(x) && grp(cols[i + 1]) !== grp(x) ? 'gr' : ''].filter(Boolean).join(' ');   // a line on each side of every group of columns that is turned on
   root.innerHTML = `<div class="fil"><span class="mute">Show columns:</span>${GROUPS.map(([k, n]) => `<label class="chk" style="align-items:center"><input type="checkbox" data-col="${k}"${c[k] ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div>
-  <div class="wrap"><table class="tbl"><thead><tr>${cols.map(x => `<th class="${x[2] === 's' ? 'sum' : ''}">${x[0]}</th>`).join('')}</tr></thead><tbody>
-  ${rows.map(r => `<tr class="${r.unfunded > 0.5 ? 'warn' : r.year === +curMonth().slice(0, 4) ? 'hl' : ''}">${cols.map(x => `<td class="${x[2] === 's' ? 'sum' : ''}">${x[1](r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  <div class="wrap"><table class="tbl"><thead><tr>${cols.map((x, i) => `<th class="${cls(x, i)}">${x[0]}</th>`).join('')}</tr></thead><tbody>
+  ${rows.map(r => `<tr class="${r.unfunded > 0.5 ? 'warn' : r.year === +curMonth().slice(0, 4) ? 'hl' : ''}">${cols.map((x, i) => `<td class="${cls(x, i)}">${x[1](r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
   <p class="note">"Short by" is what spending needs beyond guaranteed income. It is paid from cash first, then taxable, then TSP/IRA (required withdrawals come first), then Roth.</p>`;
   root.querySelectorAll('[data-col]').forEach(b => b.addEventListener('change', () => { st.cols[b.dataset.col] = b.checked; renderProjection(root, st); }));
 }
