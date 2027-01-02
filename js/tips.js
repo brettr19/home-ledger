@@ -76,7 +76,7 @@ const T = {
     'cash and savings growth': 'What your savings, money market and checking accounts earn per year. It is much lower than the stock-market rate, and the interest is taxed every year. A high-yield savings account pays about 3% to 4%; plain checking pays close to nothing.',
     'taxable accounts: yearly income': 'Dividends and interest that brokerage accounts pay out. They are taxed every year whether or not you spend them.',
     'brett pays this share of travel': 'Brett\'s share of travel costs. Julie pays the rest.',
-    'or split by income': 'Shares travel in proportion to each person\'s income (pension, supplement and pay) in the first full year you are both retired.',
+    'or split by income': 'Shares travel in proportion to what each person brings in today: take-home pension, supplement, Social Security, pay, and pay put into the TSP.',
     'fill in from income': 'Sets the travel share from the income split. You can still type your own percent afterward.',
     'or split by savings': 'Shares travel in proportion to each person\'s savings.',
     'fill in from savings': 'Sets the split from each person\'s share of total account balances.',
