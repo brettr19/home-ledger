@@ -38,6 +38,9 @@ function render() {
   if (PERSON_TABS.includes(st.tab) && st.who === 'household') st.who = S.getCfg().person === 'julie' ? 'julie' : 'brett';   // retirement plans are separate; Household is for the ledger only
   $('#who').hidden = !LEDGER_TABS.concat(PERSON_TABS).includes(st.tab);
   $('#who').innerHTML = [...S.PEOPLE, ...(PERSON_TABS.includes(st.tab) ? [] : [['household', 'Household']])].map(([id, n]) => `<button type="button" data-who="${id}" class="${st.who === id ? 'on' : ''}">${esc(n)}</button>`).join('');
+  { const nw = $('#nw'), pl = PLAN_TABS.concat(PERSON_TABS).includes(st.tab) ? S.getPlan() : null;   // combined savings and investments, shown beside the person switch
+    nw.hidden = !pl; if (pl) { const t = o => (pl.accounts || []).filter(x => x.owner === o).reduce((n, x) => n + (Number(x.balance) || 0), 0), b = t('brett'), j = t('julie'), m = n => '$' + Math.round(n).toLocaleString('en-US');
+      nw.title = 'Every account on Plan inputs, both of you, at the balances you entered. Brett ' + m(b) + ', Julie ' + m(j) + '.'; nw.innerHTML = `<span>Combined savings and investments</span><b>${m(b + j)}</b>`; } }
   let banner = '';
   if (!S.isSetup() && st.tab !== 'settings') banner = '<div class="warnbox">Not connected to GitHub yet. Everything is saved only on this computer. Open <b>Settings</b> to connect.</div>';
   const root = document.createElement('div'); view.replaceChildren(root);
