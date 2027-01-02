@@ -30,6 +30,7 @@ const SECTIONS = [
 <li><b>Settings</b>: who is using this computer, and the GitHub connection.</li>
 </ul>
 <p><b>Hover notes.</b> Words with a dotted underline (labels, column headings, section titles and buttons) show a short explanation when you point at them. The Category box and the One-time and Traveling boxes do too. If a term is unfamiliar, hover over it first.</p>
+<p>The line at the bottom left of the menu shows when the app was last updated.</p>
 <p>This guide is in the left menu under <b>Help</b>. Use the Print button at the top of it if you would like paper.</p>
 `],
 
@@ -66,10 +67,10 @@ const SECTIONS = [
 <h4>Assumptions (apply to both of you)</h4>
 <ul>
 <li><b>Inflation</b>: how fast prices rise. Spending, travel, pensions after COLA and tax thresholds all grow from this. Long-run planners often use 2.5% to 3%.</li>
-<li><b>Return before and after the switch age</b>: the growth rate of investments while you are younger and after a set older age, when many people shift to a steadier mix. The switch follows the older of the two of you. A higher return makes everything look better; use a number you would be comfortable being wrong about.</li>
+<li><b>Return before and after the switch age</b>: the growth rate of investments while you are younger and after a set older age, when many people shift to a steadier mix. In each person's own view the switch follows that person's own age. A higher return makes everything look better; use a number you would be comfortable being wrong about.</li>
 <li><b>Health insurance increase</b>: FEHB and Medicare premiums have risen faster than prices for years. The default is 4.5%.</li>
 <li><b>Medicare Part B</b>: the standard monthly premium today ($202.90 in 2026). The higher-income surcharge is added on top by the app.</li>
-<li><b>Travel budget</b>: the yearly cost of trips in today's dollars, and who pays what share (a percentage box plus a button that sets it from each person's share of savings).</li>
+<li><b>Travel budget</b>: the yearly cost of trips in today's dollars, and who pays what share (a percentage box plus two buttons that set it from each person's share of savings or of income today).</li>
 <li><b>Cash and savings growth</b>: the interest rate your savings, money market and checking accounts earn. It is kept separate from the investment rate because cash does not earn stock-market returns. Default 3%. The interest is taxed every year.</li>
 <li><b>Taxable accounts: yearly income</b>: dividends and interest that brokerage accounts pay out and that are taxed every year whether or not you spend them. Default 2%.</li>
 <li><b>Advanced</b>: the first year of the plan (move it forward each January), and how much of each ledger category counts as travel (groceries and dining 30%, entertainment 30%, transportation 50% by default; tune them once the Traveling flag has data).</li>
@@ -99,11 +100,11 @@ const SECTIONS = [
 `],
 
 ['dashboard', 'The Dashboard', `
-<p>Use the Brett | Julie switch at the top. Everything on this screen is that person's own plan.</p>
+<p>Use the Brett | Julie switch at the top. Everything on this screen is that person's own plan. The box beside the switch, <b>Combined savings and investments</b>, adds up every account on Plan inputs for both of you, so you can see the two together whichever person is on screen. Point at it to see each person's part. It is savings and investments only, not your home or what you owe.</p>
 <ul>
-<li><b>Health check.</b> The first thing to read. It flags things such as a Roth amount you have not confirmed, a plan that starts in the wrong year, and other missing or doubtful inputs. If it lists something, fix it before relying on anything below.</li>
-<li><b>Stress tests.</b> The plan is run again with things going wrong: markets fall 20% and 10% in the first two years, returns are lower and inflation higher, spending is 20% higher, travel is 40% higher or lower, and an everything-at-once case where you also live to 100. The table says plainly whether the money lasts. A plan that only works when nothing goes wrong is not a plan you can count on.</li>
-<li><b>Income chart.</b> For each year, bars show where the money comes from: pension, supplement, Social Security, wages, then withdrawals from savings, with a line for spending. Pick the withdrawal order and the Roth conversion ceiling above the chart to see how it changes. Boxes under each year let you choose the exact amount to take out.</li>
+<li><b>Health check.</b> The first thing to read. Click its heading to open it; it starts folded so the chart is the first thing you see, and the heading shows how many things need a look. It flags things such as a Roth amount you have not confirmed, a plan that starts in the wrong year, and other missing or doubtful inputs. If it lists something, fix it before relying on anything below.</li>
+<li><b>Stress tests.</b> The plan is run again with things going wrong: markets fall 20% and 10% in the first two years, returns are lower and inflation higher, spending is 20% higher, travel is 40% higher or lower, and an everything-at-once case where you also live to 100. Click the heading to open the table; it starts folded and the heading shows how many tests run short. The table says plainly whether the money lasts. A plan that only works when nothing goes wrong is not a plan you can count on.</li>
+<li><b>Income chart.</b> For each year, bars show where the money comes from: pension, supplement, Social Security, wages, then withdrawals from savings, with a line for spending. Pick the withdrawal order and the Roth conversion ceiling above the chart to see how it changes. When conversion is on, light green is money moved into Roth (on top of what you spend) and red is the tax on it, paid from cash or other savings. Boxes under each year let you choose the exact amount to take out.</li>
 <li><b>Recommended withdrawal order.</b> A card that compares four orders of drawing from cash, taxable, tax-deferred and Roth accounts, and four levels of Roth conversion, and recommends the one that leaves you with the most after taxes. It only recommends conversions when they win by a clear margin.</li>
 <li><b>Balance chart</b> and <b>ledger snapshot.</b> The balances year by year, and how real spending is running against the plan.</li>
 </ul>
@@ -112,6 +113,13 @@ const SECTIONS = [
 
 ['yby', 'Year by year', `
 <p>The full table behind the charts: one row per year, with age, each income source, spending (living, travel, Medicare B, Medicare surcharge, planned costs), withdrawals from each account type, balances and any shortfall. <b>Unfunded</b> should be empty in every year. If it is not, the plan runs out of money that year. The <b>RMD</b> column is the required minimum withdrawal from tax-deferred accounts.</p>
+<ul>
+<li><b>Show columns.</b> The boxes at the top turn on the detail for Income, Spending, Where withdrawals come from, and Account balances. Each group you turn on gets a heading above it and a dark line on each side. The heading stays centered over the part of the group you can see as you scroll sideways.</li>
+<li><b>Frozen columns.</b> Year and Age stay in place when you scroll sideways, so you always know which year you are reading.</li>
+<li><b>Highlight a row.</b> Click any row to highlight it in yellow, and click it again to clear it. Use it to keep your place while you read across. The highlights stay until you close the page.</li>
+<li><b>Total coming in.</b> The column next to Income. It is income plus everything taken out of savings that year, not counting money moved into Roth. Compare it with Spending. When it is larger, the extra is a required withdrawal you did not need for spending; the plan saves it in a taxable account or uses it for taxes.</li>
+<li><b>Balances are the end of the year.</b> A Roth balance shown for the first year is the balance you typed, grown through that year, so it is higher than the number you entered.</li>
+</ul>
 <p>Use this screen to answer specific questions: what happens the year the supplement ends, the first year of required withdrawals, or the years Medicare's income surcharge applies.</p>
 `],
 
@@ -132,7 +140,7 @@ const SECTIONS = [
 ['roth', 'Roth conversions', `
 <p>A Roth conversion moves money from a tax-deferred account to a Roth account and you pay income tax on it now. The idea is to pay tax at a low rate in a low-income year so you avoid paying at a higher rate later, when required withdrawals, Social Security and a pension stack up together.</p>
 <p>In the plan, the <i>Move TSP / IRA money into Roth</i> box converts on top of what you take for spending. Spending comes from your chosen order first, then the plan fills the rest of the chosen bracket with a conversion of at least $500 (the TSP's minimum). The whole converted amount goes into Roth, and the tax is paid from cash or taxable savings, the way the TSP works, because it withholds nothing. Because the tax uses up cash, cash can run out a year or so earlier than without conversions, and the Roth conversions table is figured the same way so it matches the plan.</p>
-<p>For each year of the conversion window (the years after you stop working and before required withdrawals begin), this screen shows your rate now, the rate the plan expects later, and a recommended amount: up to the top of the highest tax bracket that is at least three points below the later rate. If the rates are too close (a gap under three points), it says so and recommends nothing. The tax on the conversion, federal and Missouri, is taken out of the converted money in the plan, and the chart shows it as its own color.</p>
+<p>For each year of the conversion window (the years after you stop working and before required withdrawals begin), this screen shows your rate now, the rate the plan expects later, and a recommended amount: up to the top of the highest tax bracket that is at least three points below the later rate. If the rates are too close (a gap under three points), it says so and recommends nothing. The tax on the conversion, federal and Missouri, is paid from cash or taxable savings, not from the converted money, and the chart shows it as its own color. The table shows what the plan would do if you followed the recommendation every year, so later years already allow for cash being spent on the tax. The recommendation does not change the plan by itself: choose the conversion level in the box above the Dashboard chart, or press <i>Use this strategy</i>, and the plan, the chart and your Roth balances then include it.</p>
 <p><b>In the TSP.</b> Since January 2026 a TSP participant who has left federal service can do a Roth in-plan conversion inside the TSP. There is a minimum, a yearly limit on the number of conversions and no tax withholding, so you must have cash outside the TSP to pay the tax. A required withdrawal cannot be converted. Check the current rules at tsp.gov. Converted money is not a withdrawal, so it does not help your spending, and the tax paid from outside funds is a real cost to your cash that year.</p>
 <p><b>Side effects to watch.</b> A conversion raises that year's income, which can make more of your Social Security taxable and can push you over a Medicare income-surcharge threshold two years later. The app includes both in its numbers.</p>
 `],
@@ -143,7 +151,7 @@ const SECTIONS = [
 <li>Income: pension (with the yearly cost-of-living raise starting at age 62), the supplement while it lasts, Social Security from your start date (indexed for inflation), and wages.</li>
 <li>Spending: everyday living (from the ledger or your typed number, grown by inflation), travel, health premiums, Medicare Part B and the income surcharge, and any planned costs.</li>
 <li>The gap between spending and income is filled by the withdrawal order you chose: cash, then taxable accounts, then tax-deferred, then Roth, unless the recommendation or your own choices say otherwise. Required minimums from tax-deferred accounts are taken no matter what.</li>
-<li>Tax is worked out on ordinary income plus anything taken from tax-deferred accounts, at single-filer rates, plus Missouri tax. It is paid from taxable accounts first, then cash, then Roth, then tax-deferred money (which makes the withdrawal bigger).</li>
+<li>Tax is worked out on ordinary income plus anything taken from tax-deferred accounts, at single-filer rates, plus Missouri tax. It is paid from cash and taxable accounts in the order you chose for withdrawals, then Roth, then tax-deferred money (which makes the withdrawal bigger). The tax on a Roth conversion is paid the same way.</li>
 <li>Balances grow by the return you set. A year that cannot be funded is marked unfunded.</li>
 </ol>
 <h4>What it assumes</h4>
@@ -211,7 +219,7 @@ const SECTIONS = [
 <li><b>For a federal retiree, Part B is optional.</b> FEHB is not treated as "current employment" coverage once you are retired, so if you skip Part B at 65 and sign up later, you pay a permanent <b>10% penalty for each full year you waited</b> and you can only enroll in the general enrollment period (January through March, with coverage starting the next month).</li>
 <li>Part A and FEHB together already cover the big things. Part B mainly lowers your out-of-pocket cost and unlocks a few benefits offered by some FEHB plans. Some FEHB plans reimburse part of the Part B premium or lower your costs when you have it, and many do not; read your plan brochure's Medicare section before deciding. The app compares the total cost both ways, using the extra out-of-pocket cost per year that you enter as your estimate of what you would pay without Part B.</li>
 <li>FEHB drug coverage counts as creditable, so you are not forced into Part D and do not get a late penalty for skipping it.</li>
-<li><b>Income surcharge (IRMAA).</b> If your income two years earlier was above $109,000 as a single filer in 2026, Part B costs more, in tiers. This is why large one-time income years (a big Roth conversion, a large sale, a big required withdrawal) can cost more than the income tax alone.</li>
+<li><b>Income surcharge (IRMAA).</b> If your income two years earlier was above $109,000 as a single filer in 2026, Part B costs more, in tiers. This is why large one-time income years (a big Roth conversion, a large sale, a big required withdrawal, even a car paid for from the TSP) can cost more than the income tax alone. It is a cliff: one dollar over a limit costs the whole tier for that year, so a single spike year can cost a few thousand dollars two years later. The limits rise with inflation. You file separately, so each of you gets the single-filer limits. The plan counts only the Part B part of the surcharge.</li>
 </ul>
 
 <h4>8. The TSP in retirement</h4>
@@ -285,7 +293,7 @@ const SECTIONS = [
 <h4>Step 4: Roth conversions</h4>
 <ul>
 <li>Use the Roth screen. Convert only when the gap between your rate now and later is clear. Prefer to fill low brackets, not to jump up a bracket.</li>
-<li>Pay the tax from money outside the account being converted. The app takes it out of the conversion for simplicity, which slightly understates the benefit of converting. Converting with outside cash is better, when you have it.</li>
+<li>Pay the tax from money outside the account being converted, as the TSP requires. The plan does this too: the whole amount goes into Roth and the tax comes from cash or taxable savings, so converting uses up cash and the plan shows cash running out sooner.</li>
 <li>Re-run every year, after your actual income for the year is known. The recommendation is a range to aim at, not a precise target.</li>
 <li>Check Medicare's surcharge lines and the taxable share of Social Security before a large conversion.</li>
 <li>The best time is after you stop working and before required withdrawals and Social Security begin.</li>
