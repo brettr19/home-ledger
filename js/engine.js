@@ -96,6 +96,16 @@ export function project(plan) {
       const amt = +w.amount * n * (w.grow === false ? 1 : f); if (w.paye) salNet += amt; else salGross += amt;
     }
     const sal = salNet + salGross;
+    // payroll savings into TSP / IRA: money that leaves the paycheck and lands in a retirement account (months on or before the latest balance date are already in that balance)
+    let cRoth = 0, cTdB = 0, cTdJ = 0;
+    if (!wb) for (const w of plan.saves || []) {
+      const jw = w.owner === 'julie', own = jw ? mj : mb, rd = jw ? jRet : bRet; if (!own || !(+w.amount)) continue;
+      const cut = plan.accounts.reduce((m, x) => x.owner === w.owner && (x.type === 'taxdef' || x.type === 'roth') && x.asOf && x.asOf > m ? x.asOf : m, '').slice(0, 7);
+      const s0 = w.start || '0000-00', e0 = w.end === 'retire' ? rd.y + '-' + String(rd.m).padStart(2, '0') : (w.end || '9999-99'); let n = 0;
+      for (let mm = 1; mm <= 12; mm++) { const ym = A + '-' + String(mm).padStart(2, '0'); if (ym >= s0 && ym <= e0 && ym > cut) n++; }
+      const amt = +w.amount * n * (w.grow === true ? f : 1);
+      if (w.into === 'taxdef') { if (jw) cTdJ += amt; else cTdB += amt; } else cRoth += amt;
+    }
     const income = mb * (bPen + bSupp + bSS) + mj * (jPen + jSS) + sal;
     const living = (mb * (B.baseLive ?? (B.baseMonthly || 0)) + mj * (J.baseLive ?? (J.baseMonthly || 0))) * 12 * f * aliveFactor * S.livingMult;
     const bShare = Math.min(1, Math.max(0, g.travelBrett == null ? 0.5 : +g.travelBrett)), tShare = only ? (only === 'brett' ? bShare : 1 - bShare) : 1;   // who pays for the shared travel
@@ -114,7 +124,7 @@ export function project(plan) {
     const totalExp = act.expenses != null && act.expenses !== '' ? Number(act.expenses) : living + travel + medB + planned;
     const gap = Math.max(0, totalExp - income), surplus = Math.max(0, income - totalExp);
     const retTB = blend('tdB', ret), retTJ = blend('tdJ', ret), retT = blend('taxable', ret), retR = blend('roth', ret);
-    const gB = prev.tdB * (1 + retTB), gJ = prev.tdJ * (1 + retTJ), div = a => RMD_TABLE[Math.min(Math.max(a, 73), 95)];
+    const gB = prev.tdB * (1 + retTB) + cTdB, gJ = prev.tdJ * (1 + retTJ) + cTdJ, div = a => RMD_TABLE[Math.min(Math.max(a, 73), 95)];
     // The IRS divides the balance at the end of the PREVIOUS year by the age factor (the old workbook used the balance after this year's growth, which overstates it).
     const rB = wb ? gB : prev.tdB, rJ = wb ? gJ : prev.tdJ;
     const rmdB = bAl && bAge >= rmdAgeB ? rB / div(bAge) : 0, rmdJ = jAl && jAge >= rmdAgeJ ? rJ / div(jAge) : 0, rmd = rmdB + rmdJ;
@@ -122,7 +132,7 @@ export function project(plan) {
     // specific year are taken first; any shortfall is filled in order; required minimums are always taken from TSP/IRA.
     // Savings and money market accounts earn a savings rate, not the stock-market return (the old workbook used one rate for everything).
     const rc = wb ? ret : blend('cash', g.cashGrowth == null || g.cashGrowth === '' ? 0.03 : +g.cashGrowth);
-    const avail = { cash: prev.cash * (1 + rc), taxable: prev.taxable * (1 + retT), taxdef: gB + gJ, roth: prev.roth * (1 + retR) };
+    const avail = { cash: prev.cash * (1 + rc), taxable: prev.taxable * (1 + retT), taxdef: gB + gJ, roth: prev.roth * (1 + retR) + cRoth };
     const dcfg = (only && g.draw && g.draw[only]) || {}, ord0 = dcfg.order || g.drawOrder, order = ord0 && ord0.length === 4 ? ord0 : ['cash', 'taxable', 'taxdef', 'roth'], fillRate = only ? (Number(dcfg.fillRate) || (dcfg.fill ? 0.22 : 0)) : (g.fillRothBracket ? 0.22 : 0), want = only ? ((plan.drawPlan || {})[only] || {})[A] : null, dr = { cash: 0, taxable: 0, taxdef: 0, roth: 0 };
     if (want) for (const k of order) dr[k] = Math.min(avail[k], Math.max(0, Number(want[k]) || 0));
     // optional strategy: in the years before required withdrawals begin, draw (convert) from TSP/IRA up to the top of the 22% bracket; the extra goes into Roth
@@ -136,7 +146,7 @@ export function project(plan) {
     const yInc = (g.taxableYield == null ? 0.02 : +g.taxableYield) * prev.taxable + (wb ? 0 : rc * prev.cash);   // dividends and interest the taxable accounts pay each year, plus interest on cash (both taxed every year)
     const wTax = wb || !(salGross > 0) ? 0 : (() => { const b0 = baseOrdinary(plan, { bPen, bSupp, bSS, jPen, jSS, salary: salNet, wages: salGross }) + dTD - (inWin ? redeposit : 0); return federalTax(plan, A, S.infl, b0) - federalTax(plan, A, S.infl, Math.max(0, b0 - salGross)) + ((g.stateTaxRate == null ? 0.047 : +g.stateTaxRate) + 0.141) * salGross; })();   // tax on side income nobody withheld: income tax, Missouri, and self-employment tax
     const bOrd = wb || g.taxDraws === false ? 0 : baseOrdinary(plan, { bPen, bSupp, bSS, jPen, jSS, salary: salNet, wages: salGross }), oTax = wb || g.taxDraws === false ? 0 : Math.max(0, federalTax(plan, A, S.infl, bOrd + dTD - (inWin ? redeposit : 0), 0.4 * dTax + yInc) - federalTax(plan, A, S.infl, bOrd)) + (wb || g.taxDraws === false ? 0 : stateTax(plan, A, S.infl, stR, dTD - (inWin ? redeposit : 0) + yInc)) + wTax;   // includes tax on the growth part of taxable-account sales, and Missouri tax
-    const c0 = prev.cash * (1 + rc) - dCash, t0 = prev.taxable * (1 + retT) - dTax + surplus + (inWin ? 0 : redeposit), r0 = prev.roth * (1 + retR) - dRoth + toRoth;
+    const c0 = prev.cash * (1 + rc) - dCash, t0 = prev.taxable * (1 + retT) - dTax + surplus + (inWin ? 0 : redeposit), r0 = prev.roth * (1 + retR) + cRoth - dRoth + toRoth;
     const pT = Math.min(oTax, Math.max(0, t0)), pC = Math.min(oTax - pT, Math.max(0, c0)), pR = Math.min(oTax - pT - pC, Math.max(0, r0)), taxLeft = oTax - pT - pC - pR;
     const tg = 1 - 0.24, taxX = taxLeft > 0 ? Math.min(Math.max(0, avail.taxdef - dTD), taxLeft / tg) : 0, unpaid = Math.max(0, taxLeft - taxX * tg);   // if cash, taxable and Roth are used up, the tax is paid out of TSP / IRA (grossed up)
 
@@ -147,7 +157,7 @@ export function project(plan) {
     const taxable = ov('taxable') ?? (t0 - pT);
     const taxdefOv = ov('taxdef'), taxdef = taxdefOv ?? (tdB + tdJ), sc = taxdefOv != null && tdB + tdJ > 0 ? taxdefOv / (tdB + tdJ) : 1;
     const roth = ov('roth') ?? (r0 - pR);
-    rows.push({ magi: wb ? 0 : bOrd + dTD + 0.4 * dTax + yInc, irmaa: irmPaid, year: A, bAge, jAge, ret, rmdB, rmdJ, tdB: tdB * sc, tdJ: tdJ * sc, rmdAgeB, rmdAgeJ, conv: toRoth, convTax: cTax, drawTax: oTax, bPen, bSupp, bSS, jPen, jSS, salary: sal, income, living, travel, medB, planned, totalExp, gap, surplus, rmd,
+    rows.push({ magi: wb ? 0 : bOrd + dTD + 0.4 * dTax + yInc, irmaa: irmPaid, year: A, bAge, jAge, ret, rmdB, rmdJ, tdB: tdB * sc, tdJ: tdJ * sc, rmdAgeB, rmdAgeJ, conv: toRoth, convTax: cTax, drawTax: oTax, bPen, bSupp, bSS, jPen, jSS, salary: sal, saved: cRoth + cTdB + cTdJ, income, living, travel, medB, planned, totalExp, gap, surplus, rmd,
       dCash, dTax, dTD: dTD + taxX, dRoth, cash, taxable, taxdef, roth, total: cash + taxable + taxdef + roth, unfunded: Math.max(0, gap - dCash - dTax - dTD - dRoth) + unpaid, bAlive: bAl, jAlive: jAl });
     prev = { cash, taxable, taxdef, roth, tdB: tdB * sc, tdJ: tdJ * sc };
   }
