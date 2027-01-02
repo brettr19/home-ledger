@@ -118,14 +118,20 @@ export function renderProjection(root, st) {
   add('exp', [['Living', r => m(r.living)], ['Travel', r => m(r.travel)], ['Medicare B', r => m(r.medB - (r.irmaa || 0))], ['Medicare surcharge', r => m(r.irmaa || 0)], ['Planned', r => m(r.planned)]]);
   cols.push(['Spending', r => m(r.totalExp), 's'], ['Short by', r => m(r.gap), 's'], ['RMD', r => m(r.rmd)]);
   add('draw', [['From cash', r => m(r.dCash)], ['From taxable', r => m(r.dTax)], ['From TSP/IRA', r => m(r.dTD)], ['From Roth', r => m(r.dRoth)]]);
+  cols.push(['Total coming in', r => m(r.income + r.dCash + r.dTax + r.dTD - (r.conv || 0) + r.dRoth), 's']);   // income plus everything taken out of savings that year (money moved into Roth is not coming in)
   add('bal', [['Cash', r => m(r.cash)], ['Taxable', r => m(r.taxable)], ['TSP / IRA', r => m(r.taxdef)], ['Roth', r => m(r.roth)]]);
   cols.push(['Total', r => `<b>${money(r.total)}</b>`, 's'], ['Unfunded', r => (r.unfunded > 0.5 ? `<span class="bad">${money(r.unfunded)}</span>` : '<span class="mute">·</span>')]);
-  const grp = x => x && x[2] && x[2] !== 's' ? x[2] : '', cls = (x, i) => [x[2] === 's' ? 'sum' : '', grp(x) && grp(cols[i - 1]) !== grp(x) ? 'gl' : '', grp(x) && grp(cols[i + 1]) !== grp(x) ? 'gr' : ''].filter(Boolean).join(' ');   // a line on each side of every group of columns that is turned on
+  const grp = x => x && GROUPS.some(g => g[0] === x[2]) ? x[2] : '', cls = (x, i) => [x[2] === 's' ? 'sum' : '', grp(x) && grp(cols[i - 1]) !== grp(x) ? 'gl' : '', grp(x) && grp(cols[i + 1]) !== grp(x) ? 'gr' : ''].filter(Boolean).join(' ');   // a line on each side of every group of columns that is turned on
+  const HEAD = { inc: 'Income sources', exp: 'Spending breakdown', draw: 'Where withdrawals come from', bal: 'Account balances' };   // a heading above each group of columns that is turned on
+  let gh = ''; for (let i = 0; i < cols.length;) { const g = grp(cols[i]); let n = 1; if (g) while (i + n < cols.length && grp(cols[i + n]) === g) n++; gh += g ? `<th colspan="${n}" class="gcell gl gr">${HEAD[g]}</th>` : '<th class="gblank"></th>'; i += n; }
+  const pick = (st.pick = st.pick || {})[st.who] = (st.pick || {})[st.who] || {};
   root.innerHTML = `<div class="fil"><span class="mute">Show columns:</span>${GROUPS.map(([k, n]) => `<label class="chk" style="align-items:center"><input type="checkbox" data-col="${k}"${c[k] ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div>
-  <div class="wrap"><table class="tbl"><thead><tr>${cols.map((x, i) => `<th class="${cls(x, i)}">${x[0]}</th>`).join('')}</tr></thead><tbody>
-  ${rows.map(r => `<tr class="${r.unfunded > 0.5 ? 'warn' : r.year === +curMonth().slice(0, 4) ? 'hl' : ''}">${cols.map((x, i) => `<td class="${cls(x, i)}">${x[1](r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  <div class="wrap"><table class="tbl"><thead><tr class="gh">${gh}</tr><tr class="ch">${cols.map((x, i) => `<th class="${cls(x, i)}">${x[0]}</th>`).join('')}</tr></thead><tbody>
+  ${rows.map(r => `<tr data-y="${r.year}" class="${(r.unfunded > 0.5 ? 'warn' : r.year === +curMonth().slice(0, 4) ? 'hl' : '') + (pick[r.year] ? ' pick' : '')}">${cols.map((x, i) => `<td class="${cls(x, i)}">${x[1](r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  <p class="note"><b>Click any row to highlight it</b>, so you keep your place as you scroll across; click it again to clear. "Total coming in" is income plus everything taken out of savings that year, not counting money moved into Roth. Compare it with Spending: when it is larger, the extra is a required withdrawal you don't need for spending, and it is saved in a taxable account or used for taxes.</p>
   <p class="note">"Short by" is what spending needs beyond guaranteed income. It is paid from cash first, then taxable, then TSP/IRA (required withdrawals come first), then Roth.</p>`;
   root.querySelectorAll('[data-col]').forEach(b => b.addEventListener('change', () => { st.cols[b.dataset.col] = b.checked; renderProjection(root, st); }));
+  root.querySelector('tbody').addEventListener('click', ev => { const tr = ev.target.closest('tr[data-y]'); if (!tr || (window.getSelection && String(window.getSelection()).length)) return; const y = tr.dataset.y; if (pick[y]) delete pick[y]; else pick[y] = true; tr.classList.toggle('pick', !!pick[y]); });
 }
 
 export function renderSS(root) {

@@ -164,3 +164,8 @@ td.stale small{display:block;color:var(--warn);font-size:11.5px}td.stale input{b
 .nw{display:flex;flex-direction:column;align-items:flex-end;line-height:1.15;padding:4px 14px;border-right:1px solid var(--line,#ddd)}.nw span{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}.nw b{font-size:20px;font-variant-numeric:tabular-nums}
 .tbl th.gl,.tbl td.gl{border-left:2px solid var(--mute)}.tbl th.gr,.tbl td.gr{border-right:2px solid var(--mute)}
 .card>details.fold>summary .badge{margin-left:8px;font-weight:600}
+
+.tbl tr[data-y]{cursor:pointer}
+.tbl tr.pick td{background:color-mix(in srgb,#e9b949 42%,var(--card))!important}.tbl tr.pick td:first-child{box-shadow:inset 4px 0 0 var(--acc)}
+.wrap .tbl thead tr.gh th{top:0;height:30px;box-sizing:border-box;text-align:center;color:var(--ink);font-weight:650;border-bottom:1px solid var(--line)}.wrap .tbl thead tr.gh th.gblank{border-bottom-color:transparent}
+.wrap .tbl thead tr.ch th{top:30px}
